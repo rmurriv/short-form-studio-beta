@@ -1,0 +1,54 @@
+# General rules (Short-Form Studio Beta 1)
+
+These rules were learned from real editing sessions and apply to every beta video, on top of the editor's
+universal default profile. A tester's own request always wins over a rule here.
+
+## Script-read phone videos (the usual beta video)
+- Keep the speaker full screen the whole time and put graphics over the top. Keep graphics light and few
+  (simple cards in the top third, no heavy motion): heavy motion graphics feel overproduced and AI-made.
+- Never clip a line's last word. Leave about 0.3 s after each line and about 0.12 s before it, so the cuts
+  don't feel rushed.
+- Show the whole spoken line as the caption (max 2 lines, plain white with a soft shadow, commas kept), not word
+  by word, so it is easy to read.
+- Give overlay cards soft rounded corners (about 40 px, or pill shapes) and a quick soft fade-in, not sharp boxes
+  that pop on.
+
+## Length and structure
+- Aim for 30 s or less (20 to 30 s) for YouTube Shorts and never over 40 s. Instagram and TikTok have no hard cap,
+  but trim every second that doesn't earn its place.
+- The first frame already shows text or movement; put the payoff in the first 10 s and end cleanly so the
+  video can loop.
+- Cut YouTube and Instagram versions separately when the tester posts to both.
+
+## Captions
+- Normal sentence case; all caps only if the tester asks for it.
+- Tight letter spacing on large text; stacked lines sit close together.
+- Nothing appears on screen before it is spoken, except a written headline or the end call to action.
+
+## Graphics and on-screen text
+- Keep text and graphics inside the social safe area: x 54 to 1041, y 112 to 1567 at 1080x1920, clear of the
+  top tabs (x 310 to 765, y 138 to 220) and the right-hand button column (x 884 to 1025, y 960 to 1538).
+- One accent colour (the tester's) plus neutrals across every graphic in a video.
+- Each graphic shows one simple picture or diagram of the idea being said; no decoration that explains nothing.
+- On-screen text uses the fewest, simplest words, names the result rather than the feature, and matches a real
+  moment in the video. Take the angle the video already carries (pain, benefit, curiosity, story or number).
+- Never state a misconception as fact on a graphic: show it as wrong.
+- Centre and balance text in cards, and vary card layouts within a video. Emojis stay small, inside a card or
+  pill.
+- Add a written headline only when the spoken opening is weak or needs context, and the video must pay it off.
+  When one is used, offer the best 3 options, the recommended one first.
+- End call to action on screen only when the tester gave one: one action over the last seconds, without making
+  the video longer.
+
+## Sound
+- Fewer sound effects: entrances only, about -14 dB under the voice. Final mix at -14 LUFS, peaks at or below
+  -1 dBTP.
+
+## Captions in the post (Instagram)
+- No "link in bio", episode blurb or generic opener ("If you...", "Most people...") in the first line.
+- Suggest testing a save prompt ("Save this if you're...") in the caption.
+
+## Every tester
+- Ask each tester's audience, goal and call to action once and save them in their profile; never reuse one
+  tester's details for another.
+- Make original artwork: never reuse another creator's footage, logos or film stills.

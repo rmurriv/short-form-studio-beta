@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Short-Form Studio — setup script for a Claude cloud environment (Ubuntu 24.04).
+# Paste this whole file into the cloud environment's "Setup script" box. It runs once, as root, and the result is
+# cached for later sessions. It installs only free, public tools; it holds no personal data and no keys.
+# The allowed-domains list is in references/cloud_session.md. It always finishes with exit 0: whatever could not
+# be installed is reported (and fixed) by setup_check.py at the start of the session.
+set -u
+export DEBIAN_FRONTEND=noninteractive
+S=""; [ "$(id -u)" = 0 ] || S="sudo"
+SFS="$HOME/.short-form-studio"; PY="$SFS/venv/bin/python3"
+t0=$(date +%s); step() { echo "[$(( $(date +%s) - t0 ))s] $*"; }
+
+step "video tools"
+$S apt-get update -qq
+$S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fontconfig \
+  fonts-noto-color-emoji python3 python3-venv python3-pip libgl1 libglib2.0-0 libatomic1 curl >/dev/null 2>&1 || step "apt had a problem"
+
+step "editing libraries"
+mkdir -p "$SFS"
+[ -x "$PY" ] || python3 -m venv "$SFS/venv"
+# Same list as the plugin's requirements.txt (tests/test_cloud_setup.py keeps them equal).
+"$PY" -m pip install -q --disable-pip-version-check numpy opencv-python Pillow scipy librosa soundfile matplotlib \
+  requests httpx num2words wordfreq pyspellchecker yt-dlp faster-whisper playwright "av>=11,<19" || step "pip had a problem"
+
+step "graphics renderer and speech-to-text model"
+"$PY" -m playwright install --with-deps chromium chromium-headless-shell >/dev/null 2>&1 || step "the graphics renderer had a problem" &
+HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
+  >/dev/null 2>&1 || step "the speech-to-text model had a problem" &
+wait
+step "done"
+exit 0

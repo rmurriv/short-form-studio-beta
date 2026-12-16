@@ -1,0 +1,122 @@
+{
+  "_client": "default",
+  "clip_length": "20-30",
+  "clip_length_cap": 40,
+  "platforms": [
+    "tiktok",
+    "reels",
+    "shorts"
+  ],
+  "pacing": {
+    "max_pause": 0.15,
+    "cut_breaths": true,
+    "trim_long_breaths_at_sentence_breaks": true
+  },
+  "structure": {
+    "payoff_within_s": 10,
+    "loopable_end": true,
+    "frame0_text_or_motion": true,
+    "first_visual_change_by_s": 2.0
+  },
+  "framing": "tracking",
+  "layout": "full screen on whoever is talking; switch when the next person starts",
+  "cuts": {
+    "min_scrap_frames": 4,
+    "scan_every_cut": true,
+    "camera_change": "straight cut, no leftover frames"
+  },
+  "zooms": {
+    "when": "key-phrases-only",
+    "move_seconds": [
+      1.0,
+      1.5
+    ],
+    "easing": "easy-ease",
+    "max_scale": 1.13,
+    "never_across_a_cut": true,
+    "jump_cut_step": 1.07,
+    "anchor": "chin height (faces grow upward, away from captions)"
+  },
+  "captions": {
+    "reveal": "word",
+    "nothing_before_spoken": true,
+    "one_text_system": true,
+    "letter_spacing_em": -0.04,
+    "line_height": 0.9,
+    "entry_blur_px": 18,
+    "easing": "easy-ease",
+    "exit_max_s": 0.4,
+    "stroke": "none (soft shadow)",
+    "key_phrases_per_short": "2-4",
+    "keyword_glow": true,
+    "case": "normal",
+    "placement": "moving: above the head, beside the face, chest; never one fixed height",
+    "entry_motion": "blur-glide"
+  },
+  "safe_area": {
+    "x": [
+      54,
+      1041
+    ],
+    "y": [
+      112,
+      1567
+    ],
+    "avoid": [
+      {
+        "name": "top tabs",
+        "x": [
+          310,
+          765
+        ],
+        "y": [
+          138,
+          220
+        ]
+      },
+      {
+        "name": "button column",
+        "x": [
+          884,
+          1025
+        ],
+        "y": [
+          960,
+          1538
+        ]
+      }
+    ],
+    "note": "At 1080x1920. A line centred at x 540 that reaches below y 960 must stay within x 196-884 (the button column). Never render a safe-zone guide image."
+  },
+  "graphics": {
+    "frequency": "key-beats",
+    "name_drop_picture": true,
+    "speaker_name_cards": "every on-camera speaker, first few seconds of their first shot",
+    "min_on_screen_s": 3,
+    "accent_colours": 1,
+    "skip": [
+      "setup beats",
+      "emotional guest-led moments"
+    ]
+  },
+  "sfx": {
+    "enabled": true,
+    "when": "entrances-only",
+    "gain_db": -14,
+    "no_lines_or_box_out_sounds": true
+  },
+  "audio": {
+    "voice_lufs": -16,
+    "max_lra_lu": 2
+  },
+  "grade": {
+    "profile": "rec709",
+    "look": null
+  },
+  "broll": {
+    "must_match_line": true,
+    "never_over_opening_line": true
+  },
+  "_note": "Universal defaults shipped with the plugin. Every client or brand kit profile is merged on top of these; a kit holds only what it does differently. Override for everyone on this computer with `profile.py save default --set <field>=<value>`.",
+  "clip_length_target": 30
+}

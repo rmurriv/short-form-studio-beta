@@ -1,0 +1,34 @@
+# Core Python dependencies for the clip pipeline (Python 3.10+).
+# Install:  python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# Heavy/optional packages (local transcription, diarization, mediapipe reframe) are listed in
+# SETUP.md — install them only if you use those paths.
+
+numpy
+opencv-python        # cv2 — face detection / reframe / frame analysis
+Pillow               # PIL — title cards, image ops
+scipy                # signal processing (audio analysis, sync)
+librosa              # audio feature extraction / onset detection
+soundfile            # audio I/O (librosa backend)
+matplotlib           # waveform / spectrogram QC plots
+requests             # HTTP
+httpx                # HTTP client
+num2words            # caption number normalization
+wordfreq             # caption emphasis / word-rarity scoring
+pyspellchecker       # caption spell QC
+
+# Ingest — YouTube/URL footage download
+yt-dlp
+
+# Transcription — local Whisper (the default; no API key). First run downloads the model.
+faster-whisper
+# Apple Silicon: Whisper on the Mac's GPU (several times faster than CPU)
+mlx-whisper; platform_system == "Darwin" and platform_machine == "arm64"
+
+# Motion graphics renderer (then: python -m playwright install chromium)
+playwright
+
+# Legacy direct-model helper SDKs (anthropic/openai) are intentionally excluded.
+# Normal editorial and caption decisions use the active agent, without another model client.
+
+# faster-whisper 1.2.1 passes metadata_errors, removed by PyAV 19.
+av>=11,<19

@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "luts": [
+  {
+   "id": "golden-contrast",
+   "name": "Golden Contrast",
+   "input": "rec709",
+   "file": "rec709/golden-contrast.cube",
+   "kind": "look"
+  },
+  {
+   "id": "bright-pop",
+   "name": "Bright Pop",
+   "input": "rec709",
+   "file": "rec709/bright-pop.cube",
+   "kind": "look"
+  },
+  {
+   "id": "cream-fade",
+   "name": "Cream Fade",
+   "input": "rec709",
+   "file": "rec709/cream-fade.cube",
+   "kind": "look"
+  },
+  {
+   "id": "soft-matte",
+   "name": "Soft Matte",
+   "input": "rec709",
+   "file": "rec709/soft-matte.cube",
+   "kind": "look"
+  },
+  {
+   "id": "cool-clean",
+   "name": "Cool Clean",
+   "input": "rec709",
+   "file": "rec709/cool-clean.cube",
+   "kind": "look"
+  },
+  {
+   "id": "glossy-gold",
+   "name": "Glossy Gold",
+   "input": "rec709",
+   "file": "rec709/glossy-gold.cube",
+   "kind": "look"
+  },
+  {
+   "id": "bold-punch",
+   "name": "Bold Punch",
+   "input": "rec709",
+   "file": "rec709/bold-punch.cube",
+   "kind": "look"
+  },
+  {
+   "id": "olive-film",
+   "name": "Olive Film",
+   "input": "rec709",
+   "file": "rec709/olive-film.cube",
+   "kind": "look"
+  },
+  {
+   "id": "rich-amber",
+   "name": "Rich Amber",
+   "input": "rec709",
+   "file": "rec709/rich-amber.cube",
+   "kind": "look"
+  },
+  {
+   "id": "rose-glow",
+   "name": "Rose Glow",
+   "input": "rec709",
+   "file": "rec709/rose-glow.cube",
+   "kind": "look"
+  },
+  {
+   "id": "crisp-neutral",
+   "name": "Crisp Neutral",
+   "input": "rec709",
+   "file": "rec709/crisp-neutral.cube",
+   "kind": "look"
+  },
+  {
+   "id": "warm-pastel",
+   "name": "Warm Pastel",
+   "input": "rec709",
+   "file": "rec709/warm-pastel.cube",
+   "kind": "look"
+  },
+  {
+   "id": "vintage-fade",
+   "name": "Vintage Fade",
+   "input": "rec709",
+   "file": "rec709/vintage-fade.cube",
+   "kind": "look"
+  },
+  {
+   "id": "peach-sepia",
+   "name": "Peach Sepia",
+   "input": "rec709",
+   "file": "rec709/peach-sepia.cube",
+   "kind": "look"
+  },
+  {
+   "id": "mint-lift",
+   "name": "Mint Lift",
+   "input": "rec709",
+   "file": "rec709/mint-lift.cube",
+   "kind": "look"
+  },
+  {
+   "id": "green-wash",
+   "name": "Green Wash",
+   "input": "rec709",
+   "file": "rec709/green-wash.cube",
+   "kind": "look"
+  },
+  {
+   "id": "lavender-cool",
+   "name": "Lavender Cool",
+   "input": "rec709",
+   "file": "rec709/lavender-cool.cube",
+   "kind": "look"
+  },
+  {
+   "id": "steel-blue",
+   "name": "Steel Blue",
+   "input": "rec709",
+   "file": "rec709/steel-blue.cube",
+   "kind": "look"
+  },
+  {
+   "id": "black-and-white",
+   "name": "Black and White",
+   "input": "rec709",
+   "file": "rec709/black-and-white.cube",
+   "kind": "look"
+  },
+  {
+   "id": "sunlit-vivid",
+   "name": "Sunlit Vivid",
+   "input": "rec709",
+   "file": "rec709/sunlit-vivid.cube",
+   "kind": "look"
+  },
+  {
+   "id": "blush",
+   "name": "Blush",
+   "input": "slog3",
+   "file": "slog3/blush.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "documentary",
+   "name": "Documentary",
+   "input": "slog3",
+   "file": "slog3/documentary.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "desert",
+   "name": "Desert",
+   "input": "slog3",
+   "file": "slog3/desert.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "daylight",
+   "name": "Daylight",
+   "input": "slog3",
+   "file": "slog3/daylight.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "fresh",
+   "name": "Fresh",
+   "input": "slog3",
+   "file": "slog3/fresh.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "film-print",
+   "name": "Film Print",
+   "input": "slog3",
+   "file": "slog3/film-print.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "muted",
+   "name": "Muted",
+   "input": "slog3",
+   "file": "slog3/muted.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "sage",
+   "name": "Sage",
+   "input": "slog3",
+   "file": "slog3/sage.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "cool-neutral",
+   "name": "Cool Neutral",
+   "input": "slog3",
+   "file": "slog3/cool-neutral.cube",
+   "kind": "log-to-look"
+  },
+  {
+   "id": "warm-grey",
+   "name": "Warm Grey",
+   "input": "slog3",
+   "file": "slog3/warm-grey.cube",
+   "kind": "log-to-look"
+  }
+ ]
+}

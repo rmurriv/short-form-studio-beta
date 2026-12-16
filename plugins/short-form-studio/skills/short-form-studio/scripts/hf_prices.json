@@ -1,0 +1,53 @@
+{
+  "_about": "Higgsfield credits per generated clip, from get_cost:true quotes on Nov 16, 2026 (spike T2; a quote of 12.25 was charged exactly). Used only when a live quote isn't available, and then labelled as an estimate. per_clip = credits for one clip of base_seconds; longer clips are estimated in proportion; shorter ones cost the minimum. hf_id = the Higgsfield model ID for generate_video (checked with a live quote Nov 17: 12 credits, unchanged); models without hf_id: look the ID up with models_explore before quoting.",
+  "checked": "2026-11-16",
+  "models": {
+    "seedance-2.5": {
+      "label": "Seedance 2.5",
+      "kind": "video",
+      "base_seconds": 4,
+      "min_seconds": 4,
+      "per_clip": {
+        "480p": 12,
+        "720p": 28,
+        "1080p": 64
+      },
+      "hf_id": "seedance_2_5"
+    },
+    "kling-4.0": {
+      "label": "Kling 4.0",
+      "kind": "video",
+      "base_seconds": 3,
+      "min_seconds": 3,
+      "per_clip": {
+        "720p": 6.75,
+        "1080p": 9.75
+      }
+    },
+    "grok-video-1.5": {
+      "label": "Grok Video 1.5",
+      "kind": "video",
+      "base_seconds": 3,
+      "min_seconds": 3,
+      "per_clip": {
+        "720p": 13.5,
+        "1080p": 24
+      }
+    },
+    "mirelo-sfx": {
+      "label": "Mirelo sound effect",
+      "kind": "audio",
+      "base_seconds": 1,
+      "min_seconds": 1,
+      "per_clip": {
+        "": 0.25
+      },
+      "hf_id": "mirelo_text_to_audio"
+    }
+  },
+  "resolution_order": [
+    "480p",
+    "720p",
+    "1080p"
+  ]
+}

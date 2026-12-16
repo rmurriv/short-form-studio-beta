@@ -1,0 +1,20 @@
+{
+  "name": "short-form-studio",
+  "displayName": "Short-Form Studio",
+  "version": "2.0.0",
+  "description": "Turn a talking-head video into finished vertical shorts with word-timed captions, graphics, B-roll and sound. Step-by-step and question-led for non-technical users. Mac and Windows; works on your own computer, or faster with your OpusClip and Higgsfield accounts.",
+  "author": {
+    "name": "Short-Form Studio"
+  },
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "short-form",
+    "shorts",
+    "reels",
+    "tiktok",
+    "captions",
+    "motion-graphics",
+    "9:16"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "short-form-studio-marketplace",
+  "description": "Short-Form Studio: turn talking-head videos into finished vertical shorts with captions, colour looks and motion graphics.",
+  "owner": {
+    "name": "Short-Form Studio"
+  },
+  "plugins": [
+    {
+      "name": "short-form-studio",
+      "source": "./plugins/short-form-studio",
+      "description": "All-in-one short-form editing workflow with captions and motion graphics."
+    }
+  ]
+}

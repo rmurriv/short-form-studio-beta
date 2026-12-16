@@ -1,0 +1,4 @@
+Inter (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Static weights generated from the bundled variable Inter.ttf. Licensed under the
+SIL Open Font License, Version 1.1 — https://openfontlicense.org
+The fonts may be bundled and redistributed; they may not be sold on their own.

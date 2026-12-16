@@ -1,0 +1,5 @@
+Turn the video I attached into a finished vertical short with Short-Form Studio Beta 1.
+
+I'm not technical: do everything yourself, never ask me to run a command or edit a file, and only stop when I need to tap something (then tell me exactly what to tap).
+
+First, attach and clone the public GitHub repository rmurriv/short-form-studio-beta, read BETA.md in it, and follow it from start to finish.
