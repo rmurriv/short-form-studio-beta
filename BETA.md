@@ -77,4 +77,4 @@ One thing to improve (ask them): <their words>
 ```
 
 Before writing it, ask the last two questions (rating, one thing to improve). Then say:
-"Copy this and paste it into the feedback form: FEEDBACK_FORM_LINK. Thank you for testing!"
+"Copy this and paste it into the feedback form: https://forms.gle/oQ4mVC8yuW1Xp2ja9. Thank you for testing!"
