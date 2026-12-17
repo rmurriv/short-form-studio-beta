@@ -15,15 +15,19 @@ Load `plugins/short-form-studio/skills/short-form-studio/SKILL.md` from this rep
 cloud notes (`references/cloud_session.md`). Set `SFS` to that skill's folder in this clone.
 
 ## 3. Set-up (first session only)
-1. Use the tester's cloud environment named **"Short-Form Studio Beta"**. If they have none, create it (personal)
-   with the setup script `plugins/short-form-studio/skills/short-form-studio/scripts/cloud_setup.sh` and these
-   allowed hosts: huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cas-bridge.xethub.hf.co, cdn.playwright.dev,
-   playwright.download.prss.microsoft.com, drive.google.com, drive.usercontent.google.com. Then move this session
-   onto it. Before the approval card appears, tell them in one sentence: "This sets up a private workspace for
-   your videos. Tap Approve."
-2. If tools are still missing, run the setup script here yourself. If a download is blocked, ask to allow only
-   that one host, saying why in one sentence.
-3. Training stays **off** (`training.py` is never switched on in beta). Never connect or look for anyone's notes.
+Aim for **one** approval tap. Start the install straight away and ask the brand questions while it runs.
+1. Call get_environment. If this session already runs on **"Short-Form Studio Beta"**, skip to step 3.
+2. Otherwise create it with create_environment: personal, `switch_session` "network_only", package managers and
+   MCP servers allowed, **no setup script** (step 3 installs the tools here), and all of these allowed hosts in
+   that one call: huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co, cas-bridge.xethub.hf.co,
+   cdn.playwright.dev, playwright.download.prss.microsoft.com, drive.google.com, drive.usercontent.google.com.
+   Before the card appears, tell them in one sentence: "This sets up a private workspace for your videos. Tap
+   Approve." If the environment is created but this session could not move onto it, add the same full host list
+   to the current environment in **one** update_environment call (never one host at a time), with the same
+   one-sentence explanation.
+3. Run `scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
+   still blocked, ask to allow only that one host, saying why in one sentence.
+4. Training stays **off** (`training.py` is never switched on in beta). Never connect or look for anyone's notes.
 
 ## 4. Getting the video in
 - Best: the tester attaches the video file to their message (iPhone or Android clips are fine).
@@ -47,9 +51,17 @@ Apply `beta/general-rules.md` on top of the editor's universal default profile. 
 reads a script to camera (the usual beta video), these matter most:
 - Keep the speaker full screen the whole time. Graphics stay light and few (simple rounded cards in the top
   third), never heavy motion graphics, which look overproduced and AI-made.
-- Captions show the whole spoken line (at most 2 lines, plain white with a soft shadow), not word by word.
+- Captions show the whole spoken line (at most 2 lines, plain white with a soft shadow), not word by word: save
+  `captions.reveal=cue` in their profile and build the caption preset with `--reveal cue`.
+- Captions are in normal sentence case with commas, question marks and apostrophes kept. The editor's caption
+  step lowercases words and drops end punctuation by default, so fix the caption file before it is burned in.
+  A line that continues a sentence starts with a lowercase letter.
+- Final sound: about -14 LUFS with peaks under -1 dB. Measure it and fix it before you show the video.
+- If the clip promises something it doesn't deliver (for example "three things" but the clip ends after two),
+  say so and offer to cut that line **before** you render.
 - Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it.
-- Show them a still of the plan before the full render, then the finished video. Change anything they ask
+- Show them a still of the plan (cards and caption lines) and wait for their OK **before** the full render, then
+  send the finished video. Change anything they ask
   until they are happy.
 
 ## 7. Paid tools (optional, never required)
