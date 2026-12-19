@@ -1,16 +1,16 @@
 """sfx — Short-Form Studio v2: sound effects (whooshes, pops, hits) under the voice, after the mix stage.
 
-Runs after `mix` (which sets the voice to -16 LUFS), so the voice level is not changed: each cue is measured and
-set to `level_lufs` (default -24 LUFS, about 8 LU under the voice), delayed to its time and added; then the same
-limiter as the mix stage keeps peaks safe. Picture is copied.
+Runs after `mix` (which sets the short to its target loudness): each cue is measured and set to `level_lufs`
+(default -24 LUFS, about 10 LU under the voice), delayed to its time and added; then the whole short is levelled
+again to the mix stage's target_lufs / true_peak_db (_util.level_to_target), so the cues never push it over.
+Picture is copied.
 
 Config:
   { "cues": [ { "file": "/abs/00_SOURCE/sfx/s1.mp3", "t": 4.83,   # seconds in this short (cue onset)
                 "gain_db": 0,                                      # optional fine-tune on top of the level
                 "level": "fixed" } ],                              # optional: file is pre-levelled (graphics kit
                                                                    # sounds): apply gain_db only, don't measure
-    "level_lufs": -24,
-    "limiter": 0.45 }                                              # default: the mix stage's limiter
+    "level_lufs": -24 }                 # target_lufs / true_peak_db: the mix stage's (a "limiter" value is ignored)
 No cues (or every file missing) = the input is passed through unchanged.
 """
 from __future__ import annotations
@@ -18,13 +18,13 @@ from __future__ import annotations
 import re, shutil, subprocess, sys
 from pathlib import Path
 
-from _util import ffprobe_duration, resolve_path, run as ff
+from _util import ffprobe_duration, resolve_path, run as ff, level_to_target, TARGET_LUFS, TRUE_PEAK_DB
 
 _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.1.0"
+VERSION = "2.0.0"  # 2.0.0: re-levels the short to the mix target after adding cues (no fixed limiter)
 
 
 def loudness(f) -> float | None:
@@ -41,7 +41,9 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     upstream = inputs_meta.get(list(inputs_meta.keys())[-1], {}) if inputs_meta else {}
     dur = ffprobe_duration(prior)
     level = float(config.get("level_lufs", -24))
-    limiter = config.get("limiter", (manifest or {}).get("stages", {}).get("mix", {}).get("limiter", 0.45))
+    mix_cfg = (manifest or {}).get("stages", {}).get("mix", {}) or {}
+    target = float(config.get("target_lufs", mix_cfg.get("target_lufs", TARGET_LUFS)))
+    tp = float(config.get("true_peak_db", mix_cfg.get("true_peak_db", TRUE_PEAK_DB)))
     used, skipped = [], []
     for c in config.get("cues", []):
         f = resolve_path(c["file"], project)
@@ -73,7 +75,10 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         labels += f"[c{i}]"
     fc = (f"[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts={layout}[v0];" + "".join(chains)
           + labels.replace("[0:a]", "[v0]", 1)
-          + f"amix=inputs={len(used) + 1}:duration=first:normalize=0,alimiter=limit={limiter}:level=disabled[a]")
+          + f"amix=inputs={len(used) + 1}:duration=first:normalize=0[a]")
+    premix = Path(out_path).with_suffix(".premix.mkv")
     ff([*args, "-filter_complex", fc, "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
-        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)])
+        "-c:a", "pcm_f32le", str(premix)])
+    meta["sfx"]["level"] = level_to_target(premix, out_path, target, tp)
+    premix.unlink(missing_ok=True)
     return {"out": str(out_path), "meta": meta}
