@@ -15,6 +15,12 @@
       --during 17.4-23.7,36.5-40.4 checks only when the cards are on screen (cards.py prints its windows). Set the result as the
       graphics page's --card-top. Pilot, Nov 17: car close-ups put Will's chin at y~1240-1500, under the lower third.
 
+  speakers.py caption-height <clip project> [--apply]
+      How low the captions must sit to stay off the chin in this short. Run it after `engine.py <clip project> --to zoom`
+      (it needs the framed, zoomed picture) and before the full render. --apply writes the height into
+      10_WORK/caption_preset.json when the one there covers a face. It only ever moves captions down, and never below
+      the area the platforms keep clear. Cloud test, Dec 19: 66% sat on the chin of a selfie filmed from below.
+
   speakers.py check-graphics <clip project> [--fps 2]
       Uses the transparent graphics layer (10_WORK/motion/MOGRAPH_alpha.mov) and the faces in the short (YuNet, the
       reframe detector): lists every moment a graphic covers a face. Exit code 1 if any.
@@ -159,10 +165,60 @@ def safe_zone(face_tops, face_bottoms, card_h):
             "note": "no band fits this card height: make the card smaller (fewer lines) or shorter-lived"}
 
 
+def framed_video(proj):
+    """The newest framed picture without captions or graphics: after B-roll, else after the zooms, else the reframe."""
+    for stage in ("broll", "zoom", "grade", "reframe"):
+        v = sorted((proj / "10_WORK" / "stages" / stage).glob("*.mp4"), key=lambda p: p.stat().st_mtime)
+        if v:
+            return v[-1]
+    return proj / "00_SOURCE" / "clip.mp4"
+
+
+CAPTION_FLOOR, CHIN_GAP = 1567, 24     # px at 1080x1920: the lowest clear line, and the air left under the chin
+
+
+def caption_height(face_bottoms, size, y_now):
+    """Caption centre (% of height) that clears the chin: y_now when it already does. size: font px at 1080 wide."""
+    half = 0.55 * size
+    now = y_now * 19.2
+    if not face_bottoms:
+        return {"y": y_now, "ok": True, "note": "no face found: look at the frames yourself"}
+    chin = float(np.percentile(face_bottoms, 95))
+    need = chin + CHIN_GAP + half
+    r = {"chin_px": int(chin), "y_before": y_now}
+    if now >= need:
+        return {"y": y_now, "ok": True, **r}
+    lowest = CAPTION_FLOOR - half
+    y = float(int(np.ceil(need / 19.2)))
+    if y * 19.2 <= lowest:
+        return {"y": y, "ok": True, **r}
+    return {"y": float(int(lowest / 19.2)), "ok": False, **r,
+            "note": "the chin is too low for captions under it at this size: use a smaller size or frame the shot wider"}
+
+
+def cmd_caption_height(a):
+    proj = a.project.resolve()
+    f = proj / "10_WORK" / "caption_preset.json"
+    P = json.loads(f.read_text())
+    video = framed_video(proj)
+    bots = []
+    for rgb in frames(video, a.fps):
+        b = face_boxes(rgb)
+        if b:
+            bots.append(max(b, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))[3])
+    r = caption_height(bots, P["font_size_px"] * 1080 / P["video"]["width"], float(P["layout"]["y_percent_from_top"]))
+    r.update(faces_seen=len(bots), looked_at=f"{video.parent.name}/{video.name}")
+    if a.apply and r["y"] != P["layout"]["y_percent_from_top"]:
+        P["layout"]["y_percent_from_top"] = r["y"]
+        P.setdefault("_studio", {})["y"] = r["y"]
+        f.write_text(json.dumps(P, indent=2)); r["applied"] = True
+    print(json.dumps(r))
+    return 0 if r["ok"] else 1
+
+
 def cmd_safe_zone(a):
     proj = a.project.resolve()
-    video = sorted((proj / "10_WORK" / "stages" / "broll").glob("*.mp4"), key=lambda p: p.stat().st_mtime)
-    video = video[-1] if video else proj / "00_SOURCE" / "clip.mp4"
+    video = framed_video(proj)
     spans = [tuple(map(float, w.split("-"))) for w in (a.during or "").split(",") if w.strip()]
     tops, bots = [], []
     for k, rgb in enumerate(frames(video, a.fps)):
@@ -202,8 +258,7 @@ def cmd_check(a):
         print(json.dumps({"checked": False, "reason": "no graphics layer (10_WORK/motion/MOGRAPH_alpha.mov)"}))
         return 0
     m = json.loads((proj / "manifest.json").read_text())
-    video = sorted((proj / "10_WORK" / "stages" / "broll").glob("*.mp4"), key=lambda p: p.stat().st_mtime)
-    video = video[-1] if video else proj / "00_SOURCE" / "clip.mp4"
+    video = framed_video(proj)
     hits = []
     for k, (rgb, rgba) in enumerate(zip(frames(video, a.fps), frames(mov, a.fps, "rgba", 4))):
         box = alpha_box(rgba)
@@ -221,10 +276,13 @@ def main():
     g = sub.add_parser("check-graphics"); g.add_argument("project", type=Path); g.add_argument("--fps", type=float, default=2)
     z = sub.add_parser("safe-zone"); z.add_argument("project", type=Path); z.add_argument("--card-height", type=int, default=300)
     z.add_argument("--fps", type=float, default=1)
+    y = sub.add_parser("caption-height"); y.add_argument("project", type=Path); y.add_argument("--apply", action="store_true")
+    y.add_argument("--fps", type=float, default=4)
     z.add_argument("--during", help="only these on-screen spans, e.g. 17.4-23.7,36.5-40.4 (the cards' windows): faces "
                                    "elsewhere in the short don't matter")
     a = ap.parse_args()
-    return {"changes": cmd_changes, "check-graphics": cmd_check, "safe-zone": cmd_safe_zone}[a.cmd](a)
+    return {"changes": cmd_changes, "check-graphics": cmd_check, "safe-zone": cmd_safe_zone,
+            "caption-height": cmd_caption_height}[a.cmd](a)
 
 
 if __name__ == "__main__":

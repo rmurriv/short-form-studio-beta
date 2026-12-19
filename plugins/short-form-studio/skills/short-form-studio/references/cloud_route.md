@@ -176,7 +176,11 @@ For each pick (projects can run in parallel, up to 10 at once):
      `words_cut.raw.json` and always starts from them: make word fixes THERE, then re-run `tighten.py`.
    - Then the same caption steps as the local route: fix misheard names, `make_caption_preset.py`,
      `spice_format.py`, `director_template.py … --words 10_WORK/words_cut.json`, set `stages.captions`, then
-     `zoom_plan.py <clip project> --client "<client>"` (gentle zooms, on by default).
+     `zoom_plan.py <clip project> --client "<client>"` (gentle zooms, on by default), then
+     `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
+     the framed picture and moves the captions down when they would cover it. Do it on every clip. If it says
+     `"ok": false`, there is no room under the chin at this size: make the captions smaller.
+     Set `stages.mix.voice_lufs` = `audio.voice_lufs` from the client's profile.
 5. **B-roll (only the beats the approved storyboard marks, after the Higgsfield price was shown and approved):**
    - One prompt per cutaway, from the storyboard's few words: what is seen, documentary style, natural light,
      vertical 9:16, no text, no logos, no faces looking at the camera. `generate_video` with `seedance_2_5`,

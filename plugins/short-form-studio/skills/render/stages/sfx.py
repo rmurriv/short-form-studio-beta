@@ -10,7 +10,7 @@ Config:
                 "level": "fixed" } ],                              # optional: file is pre-levelled (graphics kit
                                                                    # sounds): apply gain_db only, don't measure
     "level_lufs": -24,
-    "limiter": 0.45 }                                              # default: the mix stage's limiter
+    "limiter": 0.79 }                                              # default: the ceiling the mix stage used
 No cues (or every file missing) = the input is passed through unchanged.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"  # 1.2.0: the mix stage's measured ceiling, limited on true peaks
 
 
 def loudness(f) -> float | None:
@@ -41,7 +41,8 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     upstream = inputs_meta.get(list(inputs_meta.keys())[-1], {}) if inputs_meta else {}
     dur = ffprobe_duration(prior)
     level = float(config.get("level_lufs", -24))
-    limiter = config.get("limiter", (manifest or {}).get("stages", {}).get("mix", {}).get("limiter", 0.45))
+    limiter = (config.get("limiter") or (manifest or {}).get("stages", {}).get("mix", {}).get("limiter")
+               or upstream.get("limiter") or 0.79)
     used, skipped = [], []
     for c in config.get("cues", []):
         f = resolve_path(c["file"], project)
@@ -73,7 +74,8 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         labels += f"[c{i}]"
     fc = (f"[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts={layout}[v0];" + "".join(chains)
           + labels.replace("[0:a]", "[v0]", 1)
-          + f"amix=inputs={len(used) + 1}:duration=first:normalize=0,alimiter=limit={limiter}:level=disabled[a]")
+          + f"amix=inputs={len(used) + 1}:duration=first:normalize=0,"
+          f"aresample=192000,alimiter=limit={limiter}:level=disabled:attack=2:release=60,aresample=48000[a]")
     ff([*args, "-filter_complex", fc, "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)])
     return {"out": str(out_path), "meta": meta}

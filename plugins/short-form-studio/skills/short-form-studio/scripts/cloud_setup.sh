@@ -35,8 +35,18 @@ renderer() {
   return 1
 }
 renderer &
-HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
-  >/dev/null 2>&1 || step "the speech-to-text model had a problem" &
+SLOG="$SFS/speech-model.log"; : > "$SLOG"
+speech() {
+  for n in 1 2 3; do
+    HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
+      >>"$SLOG" 2>&1 && return 0
+    sleep $((n * 3))
+  done
+  step "SPEECH-TO-TEXT MODEL NOT INSTALLED: $(grep -iE 'error|failed|denied|403|getaddrinfo' "$SLOG" | tail -1 | cut -c1-240)"
+  step "  it downloads from huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co and cas-bridge.xethub.hf.co: allow them all, then run this again (full log: $SLOG)"
+  return 1
+}
+speech &
 wait
 step "done"
 exit 0

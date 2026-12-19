@@ -139,7 +139,7 @@ def main():
             "mix": {
                 "music":      "",  # empty = no music bed (mix stays silent-safe). Add a track path to enable music.
                 "voice_lufs": -16, "music_lufs": -30,
-                "fade_in":     1.0, "fade_out": 1.5, "limiter": 0.45,
+                "fade_in":     1.0, "fade_out": 1.5,  # loudness is measured and adjusted; no fixed limiter
             },
             "leadfix": leadfix_cfg,
         },

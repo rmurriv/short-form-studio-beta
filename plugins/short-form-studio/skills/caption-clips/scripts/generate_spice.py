@@ -189,6 +189,38 @@ def line_width_px(text: str, px: int) -> int:
         return int(len(text) * px * 0.52)
 
 
+def measured_widths(lines, hdr, w, fdir):
+    """Real width in px of each ASS line, drawn by the caption renderer itself (right for any font, weight and
+    letter spacing). None when it can't be measured."""
+    import re, tempfile
+    try:
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            cw, ch_ = 4 * w, 500
+            head = re.sub(r"PlayResX: \d+", f"PlayResX: {cw}", re.sub(r"PlayResY: \d+", f"PlayResY: {ch_}", hdr))
+            head = head.replace("WrapStyle: 0", "WrapStyle: 2")
+            ev = [f"Dialogue: 0,{ts(k)},{ts(k + 1)},the reference editor,,0,0,0,,{{\\an5\\pos({cw // 2},{ch_ // 2})}}{t}"
+                  for k, t in enumerate(lines)]
+            (Path(d) / "m.ass").write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=black:s={cw}x{ch_}:r=1:d={len(lines)}",
+                                  "-vf", f"ass=m.ass:fontsdir='{fdir}'", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                                 cwd=d, capture_output=True, check=True).stdout
+        fr = np.frombuffer(raw, np.uint8).reshape(-1, ch_, cw)
+        out = []
+        for f in fr[:len(lines)]:
+            x = np.flatnonzero((f > 90).any(0))
+            out.append(int(x[-1] - x[0] + 1) if len(x) else 0)
+        return out if len(out) == len(lines) else None
+    except (ImportError, OSError, ValueError, subprocess.CalledProcessError) as e:
+        print(f"caption width check skipped ({e})")
+        return None
+
+
+# Where the platforms draw over a 1080x1920 video (references/default-profile.json safe_area): beside the button
+# column a centred line must stay within x 196-884; elsewhere within x 54-1026.
+BUTTONS_Y, BUTTONS_HALF, EDGE_HALF, MIN_FIT = (960, 1538), 344, 486, 80
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("transcript", type=Path, help="Word-level transcript JSON (punctuated first!)")
@@ -514,6 +546,13 @@ def main() -> int:
     gloss_dy = int(round(FS * GP.get("dy", 0.95)))
     gloss_font = GP.get("font", "Montserrat Medium")
 
+    # SOCIAL SAFE AREA: a vertical caption never runs under the buttons. Lines that could wrap do so inside the area.
+    portrait = abs(H / W - 16 / 9) < 0.02
+    ys = [s["y"] for s in layout_segs] if layout_segs else [Y_DEFAULT]
+    beside = any(BUTTONS_Y[0] * H / 1920 < y + FS / 2 and y - FS / 2 < BUTTONS_Y[1] * H / 1920 for y in ys)
+    room = 2 * (BUTTONS_HALF if beside else EDGE_HALF) * W / 1080 if portrait else None
+    side = max(80, int((W - room) / 2)) if room else 80
+
     hdr = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -523,12 +562,21 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: the reference editor,{base_family},{FS},&H00FFFFFF,&H00FFFFFF,{ass_color(stroke_c)},&H00000000,{-1 if BOLD else 0},0,0,0,100,100,{SPACING},0,1,{stroke},0,5,80,80,80,1
-Style: SpiceShadow,{base_family},{FS},&H00000000,&H00000000,&H00000000,&H00000000,{-1 if BOLD else 0},0,0,0,100,100,{SPACING},0,1,0,0,5,80,80,80,1
+Style: the reference editor,{base_family},{FS},&H00FFFFFF,&H00FFFFFF,{ass_color(stroke_c)},&H00000000,{-1 if BOLD else 0},0,0,0,100,100,{SPACING},0,1,{stroke},0,5,{side},{side},80,1
+Style: SpiceShadow,{base_family},{FS},&H00000000,&H00000000,&H00000000,&H00000000,{-1 if BOLD else 0},0,0,0,100,100,{SPACING},0,1,0,0,5,{side},{side},80,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+
+    fit = {}                    # caption number -> largest size (%) that stays inside the safe area
+    if room:
+        gap_ = f"{{\\fsp{FS * .05:.1f}}} " if float(P.get("letter_spacing_em") or 0) < 0 else " "
+        flat = [gap_.join(f"{{\\fn{weights.get(weight_of(i), base_family)}\\b{BOLD}{TRACKING_TAG}\\i0"
+                          f"\\fax{fax if italic[i] else 0}}}" + (f'"{disp(words[i]["word"])}"' if q[i] else disp(words[i]["word"]))
+                          for i in ch) for ch in chunks]
+        wide = measured_widths(flat, hdr, W, str((SKILL / P["fonts_dir"]).resolve()).replace("\\", "/").replace(":", r"\:"))
+        fit = {k: int(97 * room / w) for k, w in enumerate(wide or []) if w}
 
     # --- caption bubble (Brand testimonial style): translucent rounded bg behind each cue ---
     # Gated on preset["bubble"]; absent => no change to any other brand's spice render.
@@ -586,6 +634,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             wpx = line_width_px(cue_text, int(FS * cue_sz / 100))
             if wpx > safe_px:
                 cue_sz = max(100, int(cue_sz * safe_px / wpx))
+        # SOCIAL SAFE AREA: shrink a line that would run under the buttons; one that would get too small (a whole
+        # sentence) keeps its size and wraps inside the area instead.
+        if fit.get(ci, 999) < cue_sz:
+            cue_sz = fit[ci] if fit[ci] >= MIN_FIT or solo else min(cue_sz, 100)
         # PER-CUE quotes (The reference editor 2026-06-04: "a quotation mark for each subtitle segment"):
         # each caption cue wraps its OWN quoted span in " ... ", so a multi-cue quote shows marks
         # on every segment — not just the first/last cue of the run.

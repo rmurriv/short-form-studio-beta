@@ -18,6 +18,8 @@ cloud notes (`references/cloud_session.md`). Set `SFS` to that skill's folder in
 Aim for **one** approval tap. Start the install straight away and ask the brand questions while it runs.
 1. Call get_environment. If this session already runs on **"Short-Form Studio Beta"**, skip to step 3. If that
    environment exists but this session is elsewhere, move onto it with switch_environment (one tap), then step 3.
+   An older workspace may be missing some hosts from the list in step 2: if any is missing, add **all** the missing
+   ones in one update_environment call (one tap).
 2. If it does not exist, create it with create_environment: personal, `switch_session` "network_only", package managers and
    MCP servers allowed, **no setup script** (step 3 installs the tools here), and all of these allowed hosts in
    that one call: huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co, cas-bridge.xethub.hf.co,
@@ -27,7 +29,9 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    to the current environment in **one** update_environment call (never one host at a time), with the same
    one-sentence explanation.
 3. Run `scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
-   still blocked, ask to allow only that one host, saying why in one sentence. **`graphics_browser` must be ok before
+   still blocked, add every host from step 2 that isn't allowed yet in one call, saying why in one sentence.
+   Both `graphics_browser` and `whisper_model` must be ok before you edit: the setup script prints the reason when
+   one isn't. **`graphics_browser` must be ok before
    you build any graphics.** If it isn't, both playwright hosts above must be allowed, then run the setup again.
    Never work around it with still-image cards.
 4. Training stays **off** (`training.py` is never switched on in beta). Never connect or look for anyone's notes.
@@ -36,7 +40,8 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
 - Best: the tester attaches the video file to their message (iPhone or Android clips are fine).
 - Also fine: a Google Drive link set to "Anyone with the link", or a YouTube link.
 - If no video arrived, say so and walk them through attaching it.
-- **Edit the file directly on this machine** (the local route). Do not use OpusClip unless section 7 applies.
+- **Edit the file directly on this machine** (the local route in SKILL.md), even though this is a cloud session. Skip
+  `cloud_route.md`: it is for long videos cut by OpusClip, which you only use if section 7 applies.
 
 ## 5. Their brand (first video only; keep it short)
 Ask these one at a time, each with a "pick for me" option:
@@ -47,7 +52,9 @@ Ask these one at a time, each with a "pick for me" option:
 5. In one sentence: who the video is for, and what they want viewers to do (follow, book a call, buy).
 
 Save the answers as their client profile (copy.audience, copy.goal, copy.cta and the accent colour) on top of the
-universal default profile. On later videos ask only "Same style as last time?"
+universal default profile. Save the accent where the cards read it:
+`profile.py save "<name>" --set 'graphics.style.theme.--accent=#RRGGBB'`, then pass `--client "<name>"` to `cards.py`.
+On later videos ask only "Same style as last time?"
 
 ## 6. Style rules for every beta video
 Apply `beta/general-rules.md` on top of the editor's universal default profile. For a phone clip where someone
@@ -58,11 +65,16 @@ reads a script to camera (the usual beta video), these matter most:
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
   preset with `profile.py caption-args` and add `--size 116`). Up to 4 words at a time, plain white with a soft shadow,
-  clear of the chin (about `--y 66` on a selfie clip). Mark two to four key phrases as `payoff`; they glide in slower.
+  clear of the chin: start at `--y 66`, run `engine.py <clip project> --to zoom`, then `speakers.py caption-height
+  <clip project> --apply`, which moves them down when the chin is lower. Look at a frame too. The editor keeps long
+  lines out from under the app buttons by itself. Mark two to four key phrases as `payoff`; they glide in slower.
 - Captions keep normal sentence case, commas, question marks and apostrophes by themselves. Check they did.
 - Gentle zooms are on by default: run `zoom_plan.py` before the render.
 - Run `motion_check.py` on the finished short. Never show a video that fails it.
-- Final sound: about -14 LUFS with peaks under -1 dB. Measure it and fix it before you show the video.
+- Final sound: set `stages.mix.voice_lufs` to -14 in the manifest before the render, and leave `limiter` out. The
+  editor measures and adjusts by itself; check that the finished file is about -14 LUFS with peaks under -1 dB.
+- Sounds on the graphics: skip them. They need a sound kit, and a new tester has none. Add them only if the tester
+  asks and has a kit or approves the price of making one (section 7).
 - If the clip promises something it doesn't deliver (for example "three things" but the clip ends after two),
   say so and offer to cut that line **before** you render.
 - Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it.

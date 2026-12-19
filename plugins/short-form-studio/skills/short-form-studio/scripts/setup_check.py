@@ -41,6 +41,11 @@ def item(key, ok, what, why, fix=None, needs_user=False):
             "fix_command": None if ok else fix, "user_must_do_it": bool(needs_user and not ok)}
 
 
+def model_ready(cache, folder, weights):
+    """The model's weights file is really there. A blocked download leaves the folder behind without it."""
+    return any(f.exists() and f.stat().st_size > 1_000_000 for f in cache.glob(f"{folder}/snapshots/*/{weights}"))
+
+
 def main():
     drive = "--drive" in sys.argv
     mac = platform.system() == "Darwin"
@@ -145,14 +150,16 @@ def main():
         report.append(item("fast_whisper", mlx_ok, "Fast Whisper for Apple Silicon (uses the Mac's GPU)",
                            "Transcribes several times faster than the standard version.",
                            f'"{VPY}" -m pip install mlx-whisper'))
-        whisper_ok = any(cache.glob("models--mlx-community--whisper-large-v3-turbo*")) if cache.exists() else False
+        whisper_ok = model_ready(cache, "models--mlx-community--whisper-large-v3-turbo*", "weights.*")
         report.append(item("whisper_model", whisper_ok, "Whisper speech-to-text model (about 1.6 GB, one time)",
                            "Turns speech into word-by-word timings for cuts and captions. Runs on this computer.",
                            f'"{VPY}" -c "from huggingface_hub import snapshot_download as s; s(\'mlx-community/whisper-large-v3-turbo\')"'))
     else:
-        whisper_ok = any(cache.glob("models--Systran--faster-whisper-small*")) if cache.exists() else False
+        whisper_ok = model_ready(cache, "models--Systran--faster-whisper-small*", "model.bin")
         report.append(item("whisper_model", whisper_ok, "Whisper speech-to-text model (about 500 MB, one time)",
-                           "Turns speech into word-by-word timings for cuts and captions. Runs on this computer.",
+                           "Turns speech into word-by-word timings for cuts and captions. Runs on this computer. If it stays "
+                           "missing in a cloud session, the hosts huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, "
+                           "us.aws.cdn.hf.co and cas-bridge.xethub.hf.co must all be allowed.",
                            f'"{VPY}" -c "from faster_whisper import WhisperModel; WhisperModel(\'small\', device=\'cpu\', compute_type=\'int8\')"'))
 
     if linux:

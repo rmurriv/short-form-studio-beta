@@ -326,6 +326,11 @@ For each chosen clip:
    - `zoom_plan.py <clip project> --client "<client>"` → gentle zooms on the key phrases and a small step on jump
      cuts (on by default; `--clear` only if the client asked for none).
    - In `manifest.json` → `stages.captions`: `preset`, `words`, `director` (absolute paths), `"no_layout": true`.
+   - `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
+     the framed picture and moves the captions down when they would cover it. Do it on every clip. If it says
+     `"ok": false`, there is no room under the chin at this size: make the captions smaller.
+   - Sound: `stages.mix.voice_lufs` = `audio.voice_lufs` from `profile.py load "<client>"`. The mix stage measures the
+     result and adjusts until it is there with peaks under -1 dB; it prints `CHECK THIS` if it couldn't.
 7. `engine.py <clip project>` → reframe → grade → captions → mix → leadfix → delivers
    `20_DELIVER/v1/<name>.mp4`. The cut is reused from cache.
    Then `motion_check.py <clip project>` (add `--no-graphics "<why>"` when the plan has none or Part 2 is still to

@@ -1,7 +1,9 @@
 # Running in a Claude cloud session (Ubuntu Linux)
 
 You are in one when the environment variable `CLAUDE_CODE_REMOTE` is `true`. Everything in SKILL.md applies, with
-these differences. Use the OpusClip route (`cloud_route.md`): the local route's camera originals don't fit here.
+these differences. **Which route:** long videos use the OpusClip route (`cloud_route.md`), because camera originals
+don't fit here. A short phone clip the user attached (a few minutes at most) is edited here on the local route, with
+no OpusClip. Where other instructions for this session name a route (a beta guide, for example), they win.
 
 ## The machine is temporary
 Nothing outside an online repository survives. So:
