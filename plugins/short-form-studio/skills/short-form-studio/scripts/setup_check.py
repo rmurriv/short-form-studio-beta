@@ -28,6 +28,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import browser
 
 
+
+def hf_model_complete(cache: Path, repo: str, needed: tuple) -> bool:
+    """True only when a cached Hugging Face model really has its weights. A download cut off by the network
+    (a blocked host in a cloud session) leaves the folder, config files and a `.incomplete` blob behind, so the
+    folder alone proves nothing."""
+    root = cache / f"models--{repo.replace('/', '--')}"
+    snaps = root / "snapshots"
+    if not snaps.is_dir():
+        return False
+    for snap in snaps.iterdir():
+        for name in needed:
+            f = snap / name
+            if f.exists() and f.stat().st_size > 1_000_000:   # resolves the symlink into blobs/
+                return True
+    return False
+
 def run(cmd, timeout=60):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -145,15 +161,19 @@ def main():
         report.append(item("fast_whisper", mlx_ok, "Fast Whisper for Apple Silicon (uses the Mac's GPU)",
                            "Transcribes several times faster than the standard version.",
                            f'"{VPY}" -m pip install mlx-whisper'))
-        whisper_ok = any(cache.glob("models--mlx-community--whisper-large-v3-turbo*")) if cache.exists() else False
+        whisper_ok = hf_model_complete(cache, "mlx-community/whisper-large-v3-turbo",
+                                       ("weights.safetensors", "weights.npz", "model.safetensors"))
         report.append(item("whisper_model", whisper_ok, "Whisper speech-to-text model (about 1.6 GB, one time)",
                            "Turns speech into word-by-word timings for cuts and captions. Runs on this computer.",
                            f'"{VPY}" -c "from huggingface_hub import snapshot_download as s; s(\'mlx-community/whisper-large-v3-turbo\')"'))
     else:
-        whisper_ok = any(cache.glob("models--Systran--faster-whisper-small*")) if cache.exists() else False
+        whisper_ok = hf_model_complete(cache, "Systran/faster-whisper-small", ("model.bin",))
         report.append(item("whisper_model", whisper_ok, "Whisper speech-to-text model (about 500 MB, one time)",
-                           "Turns speech into word-by-word timings for cuts and captions. Runs on this computer.",
-                           f'"{VPY}" -c "from faster_whisper import WhisperModel; WhisperModel(\'small\', device=\'cpu\', compute_type=\'int8\')"'))
+                           "Turns speech into word-by-word timings for cuts and captions. Runs on this computer. In a cloud "
+                           "session a half-finished download usually means a Hugging Face host is not allowed (huggingface.co, "
+                           "cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co, cas-bridge.xethub.hf.co): run the fix and "
+                           "allow the host its error names.",
+                           f'HF_HUB_DISABLE_XET=1 "{VPY}" -c "from faster_whisper import WhisperModel; WhisperModel(\'small\', device=\'cpu\', compute_type=\'int8\')"'))
 
     if linux:
         fonts_ok = LINUX_FONTS.is_dir() and any(LINUX_FONTS.glob("*.ttf"))

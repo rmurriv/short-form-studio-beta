@@ -106,6 +106,8 @@
     "no_lines_or_box_out_sounds": true
   },
   "audio": {
+    "target_lufs": -14,
+    "true_peak_db": -1.5,
     "voice_lufs": -16,
     "max_lra_lu": 2
   },

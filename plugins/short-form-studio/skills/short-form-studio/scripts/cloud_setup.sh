@@ -35,8 +35,17 @@ renderer() {
   return 1
 }
 renderer &
-HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
-  >/dev/null 2>&1 || step "the speech-to-text model had a problem" &
+# The model download stops part-way when a Hugging Face host is blocked; say which one.
+MLOG="$SFS/speech-model.log"; : > "$MLOG"
+model() {
+  HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
+    >>"$MLOG" 2>&1 && return 0
+  host=$(grep -oE '[a-z0-9.-]+\.(hf\.co|huggingface\.co)' "$MLOG" | tail -1)
+  step "SPEECH-TO-TEXT MODEL NOT INSTALLED${host:+ (last host tried: $host)}: $(grep -iE 'error|forbidden|denied|403|getaddrinfo|incomplete' "$MLOG" | tail -1 | cut -c1-200)"
+  step "  it downloads from huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co and cas-bridge.xethub.hf.co: allow the one named above, then run this again (full log: $MLOG)"
+  return 1
+}
+model &
 wait
 step "done"
 exit 0

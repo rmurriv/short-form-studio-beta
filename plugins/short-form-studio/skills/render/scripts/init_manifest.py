@@ -138,8 +138,9 @@ def main():
             "captions": captions_cfg,  # spice via spice_caption (re-transcribes cut audio); IGNORES any .ass — caption Y comes from the preset
             "mix": {
                 "music":      "",  # empty = no music bed (mix stays silent-safe). Add a track path to enable music.
+                "target_lufs": -14, "true_peak_db": -1.5,
                 "voice_lufs": -16, "music_lufs": -30,
-                "fade_in":     1.0, "fade_out": 1.5, "limiter": 0.45,
+                "fade_in":     1.0, "fade_out": 1.5,
             },
             "leadfix": leadfix_cfg,
         },

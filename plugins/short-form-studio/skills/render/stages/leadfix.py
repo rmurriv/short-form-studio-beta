@@ -13,12 +13,33 @@ Config:
 """
 from __future__ import annotations
 
-from _util import run as ff
+from pathlib import Path
 
-VERSION = "1.1.0"  # 1.1.0: head_pad — synthesize a small silent lead when the cut has none (sf #16)
+from _util import run as ff, measure_loudness, level_to_target, TARGET_LUFS, TRUE_PEAK_DB
+
+VERSION = "1.2.0"  # 1.2.0: the delivered file is measured and re-levelled to the mix target if the re-encode moved it.
+                   # 1.1.0: head_pad — synthesize a small silent lead when the cut has none (sf #16)
 
 
 def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
+    final = Path(out_path)
+    out_path = final.with_suffix(".enc.mp4")
+    meta = _encode(config, inputs, out_path)
+    # This is the last audio encode: a second AAC pass can lift true peaks by about 1 dB, so check the file that is
+    # delivered against the mix stage's target and fix it here if it moved.
+    mix = (manifest or {}).get("stages", {}).get("mix", {}) or {}
+    target = float(mix.get("target_lufs", TARGET_LUFS)); tp = float(mix.get("true_peak_db", TRUE_PEAK_DB))
+    lufs, peak = measure_loudness(out_path)
+    if lufs > -70 and (abs(lufs - target) > 0.5 or peak > tp):
+        meta["level"] = level_to_target(out_path, final, target, tp)
+        out_path.unlink(missing_ok=True)
+    else:
+        out_path.replace(final)
+        meta["level"] = {"lufs": lufs, "true_peak_db": peak, "tries": 0}
+    return {"out": str(final), "meta": meta}
+
+
+def _encode(config, inputs, out_path):
     prior = inputs[list(inputs.keys())[-1]]
     trim = float(config.get("head_trim", 0.063605))
     pad = float(config.get("head_pad", 0.0))
@@ -46,4 +67,4 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             *__import__("venc").vt_args("12M"), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(out_path)])
 
-    return {"out": str(out_path), "meta": {"head_trim": trim}}
+    return {"head_trim": trim, "head_pad": pad}
