@@ -1,9 +1,10 @@
 {
   "name": "opus",
-  "description": "Short-Form Studio v2 cloud route: OpusClip has already cut and reframed the clip (1080x1920, face/active-speaker tracked, captions and emoji off). ingest hands it on (exact end, tightened pauses); grade; broll cuts generated B-roll over chosen spans (speaker audio untouched; no clips = pass-through); mograph lays the approved local motion graphics (10_WORK/motion/anim.html) over the picture (no html = pass-through); captions LAST (so nothing covers or tints them); mix; sfx adds sound-effect cues after the mix (voice level unchanged; no cues = pass-through); leadfix.",
+  "description": "Short-Form Studio v2 cloud route: OpusClip has already cut and reframed the clip (1080x1920, face/active-speaker tracked, captions and emoji off). ingest hands it on (exact end, tightened pauses); grade; zoom (gentle camera moves on key phrases and jump cuts, scripts/zoom_plan.py); broll cuts generated B-roll over chosen spans (speaker audio untouched; no clips = pass-through); mograph lays the approved local motion graphics (10_WORK/motion/anim.html) over the picture (no html = pass-through); captions LAST (so nothing covers or tints them); mix; sfx adds sound-effect cues after the mix (voice level unchanged; no cues = pass-through); leadfix.",
   "stages": [
     "ingest",
     "grade",
+    "zoom",
     "broll",
     "mograph",
     "captions",

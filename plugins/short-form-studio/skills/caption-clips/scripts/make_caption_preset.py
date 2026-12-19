@@ -98,15 +98,28 @@ def main():
     ap.add_argument("--max-words", type=int, default=3)
     ap.add_argument("--max-chars", type=int, default=14)
     ap.add_argument("--color", default="FFFFFF", help="main caption colour, hex RRGGBB")
-    ap.add_argument("--entry", default="up", choices=["up", "down", "none"],
-                    help="how each caption arrives: a small push up into place (owner's choice, Nov 17), the "
+    ap.add_argument("--motion", default=None, choices=["blur-glide", "none"],
+                    help="blur-glide (default): every word rises into place while it comes into focus, easy ease; key "
+                         "phrases glide in slowly. none: the simple entrance chosen with --entry")
+    ap.add_argument("--entry-blur", type=float, default=18, help="blur-glide: starting blur of a key phrase, px")
+    ap.add_argument("--letter-spacing", type=float, default=0.0, help="in em; -0.04 = slightly tight")
+    ap.add_argument("--case", default="normal", choices=["normal", "lower", "upper"],
+                    help="normal: sentence case as written, with commas and question marks; lower: the old "
+                         "all-lower-case look; upper: capitals")
+    ap.add_argument("--keyword-glow", default="true", choices=["true", "false"],
+                    help="blur-glide: a soft glow on key phrases")
+    ap.add_argument("--entry", default=None, choices=["up", "down", "none"],
+                    help="the simple entrance (turns blur-glide off unless --motion says otherwise): how each caption arrives: a small push up into place (owner's choice, Nov 17), the "
                          "original drop down from above, or no movement")
-    ap.add_argument("--reveal", default="cue", choices=["cue", "word"],
+    ap.add_argument("--reveal", default="word", choices=["cue", "word"],
                     help="cue: the whole caption appears at once; word: the caption's words appear one at a time as "
                          "each is spoken, left to right, in place (owner's new style, Nov 18)")
     ap.add_argument("--canvas", default="1080", choices=["4k", "1080"],
                     help="must match the reframe output resolution (manifest reframe.res)")
     a = ap.parse_args()
+    a.motion = a.motion or ("none" if a.entry else "blur-glide")
+    a.entry = a.entry or "up"
+    a.color = {"white": "FFFFFF", "black": "000000", "yellow": "FECB00"}.get(a.color.lower(), a.color)
 
     P = json.loads(BASE.read_text())
     font = a.font.lower()
@@ -152,9 +165,13 @@ def main():
     drop = abs(P["animation"].get("position_drop_px", 16))
     P["animation"]["position_drop_px"] = {"up": -drop, "down": drop, "none": 0}[a.entry]
     P["animation"]["reveal"] = a.reveal
+    P["animation"].update({"motion": a.motion, "entry_blur_px": a.entry_blur, "keyword_glow": a.keyword_glow == "true"})
+    P["layout"]["case"] = a.case
+    if a.letter_spacing:
+        P["letter_spacing_em"] = a.letter_spacing
     P["name"] = "studio"
     P["_studio"] = {"font": font, "size_at_1080": a.size, "y": a.y,
-                    "max_words": a.max_words, "max_chars": a.max_chars, "entry": a.entry,
+                    "max_words": a.max_words, "max_chars": a.max_chars, "entry": a.entry, "motion": a.motion,
                     "reveal": a.reveal}
     for k in [k for k in P if k.startswith("_") and k != "_studio"]:
         P.pop(k)

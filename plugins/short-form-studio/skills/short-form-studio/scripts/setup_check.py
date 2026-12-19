@@ -129,7 +129,9 @@ def main():
                        "with s() as p: b=browser.launch(p); b.close()"], timeout=120)
         chrome_ok = code == 0
     report.append(item("graphics_browser", chrome_ok, "Graphics renderer (a private copy of Chromium)",
-                       "Draws the motion-graphics cards frame by frame.",
+                       "Draws the motion-graphics cards frame by frame. STOP if this is missing: fix it before editing, and never "
+                       "replace it with still images or plain fades. In a cloud session the usual cause is that "
+                       "cdn.playwright.dev and playwright.download.prss.microsoft.com are not on the allowed hosts.",
                        (apt + "libatomic1 && " if linux else "") + f'"{VPY}" -m playwright install '
                        + ("--with-deps " if linux else "") + "chromium"))
 

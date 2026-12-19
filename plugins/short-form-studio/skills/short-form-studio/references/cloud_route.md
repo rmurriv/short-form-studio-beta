@@ -175,7 +175,8 @@ For each pick (projects can run in parallel, up to 10 at once):
      `end_point.py` (it refuses a manifest that still ends with `end_after`). It keeps the untouched words in
      `words_cut.raw.json` and always starts from them: make word fixes THERE, then re-run `tighten.py`.
    - Then the same caption steps as the local route: fix misheard names, `make_caption_preset.py`,
-     `spice_format.py`, `director_template.py … --words 10_WORK/words_cut.json`, set `stages.captions`.
+     `spice_format.py`, `director_template.py … --words 10_WORK/words_cut.json`, set `stages.captions`, then
+     `zoom_plan.py <clip project> --client "<client>"` (gentle zooms, on by default).
 5. **B-roll (only the beats the approved storyboard marks, after the Higgsfield price was shown and approved):**
    - One prompt per cutaway, from the storyboard's few words: what is seen, documentary style, natural light,
      vertical 9:16, no text, no logos, no faces looking at the camera. `generate_video` with `seedance_2_5`,
@@ -219,7 +220,8 @@ For each pick (projects can run in parallel, up to 10 at once):
    - They're mixed after the voice is levelled: each cue is set to about 8 LU under the voice, so the voice
      level doesn't change. If a cue is too loud or too quiet, add `"gain_db"` to that cue in `stages.sfx.cues`.
 6. `engine.py <clip project>` → delivers `20_DELIVER/v1/<name>.mp4`. Inspect it exactly as on the local route
-   (Part 1 §3.10): first and last words complete, right person in frame, captions correct, sound, 1080×1920,
+   (Part 1 §3.10), after `motion_check.py <clip project>` passes (captions, cards and zooms really move; fix and
+   render again if not): first and last words complete, right person in frame, captions correct, sound, 1080×1920,
    sync. Then show the user.
 7. **Motion graphics on this computer (Part 2), built INTO the short, under the captions.** Follow Part 2's
    creative steps as written (beat map from the storyboard, 3–5 reference images, style frames, approval), with

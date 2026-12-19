@@ -47,6 +47,7 @@ There is no screen here: where SKILL.md says `open <file>`, send the file to the
 | `huggingface.co` | the speech-to-text model |
 | `*.hf.co` | where Hugging Face keeps the model's files |
 | `cdn.playwright.dev` | the graphics renderer |
+| `playwright.download.prss.microsoft.com` | the graphics renderer (its second download site) |
 | `*.cloudfront.net` | B-roll and sounds made on Higgsfield (only if used) |
 | `upload.higgsfield.ai` | the backup way to hand over videos (only if used) |
 | `www.youtube.com` | storyboard screenshots from YouTube (optional, may be refused) |

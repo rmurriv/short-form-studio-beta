@@ -82,6 +82,8 @@ Engine pieces you will call (all bundled in this plugin):
 | Caption preset from answers | `$PLUGIN/skills/caption-clips/scripts/make_caption_preset.py --out <project>/10_WORK/caption_preset.json ...` |
 | Caption normalize | `$PLUGIN/skills/caption-clips/scripts/spice_format.py --words <words.json> <spice_norm.json>` |
 | Caption styling (director) | `$PLUGIN/skills/caption-clips/scripts/director_template.py <spice_norm.json> --out <director.json> ...` |
+| Gentle zooms (on by default) | `$SFS/scripts/zoom_plan.py <project> --client "<client>"` |
+| Does it really move? (before showing any short) | `$SFS/scripts/motion_check.py <project>` |
 | Render engine | `$PLUGIN/skills/render/engine.py <project>` (`--to cut` = fast content draft, `--from <stage>` to force, `--bump` for a new version) |
 | Colour looks (LUTs) | `$SFS/scripts/luts.py list --profile <p>` and `$SFS/scripts/luts.py preview <video> --profile <p> --out <project>/10_WORK/looks.jpg --time <s>` — numbered sheet of the user's own frame in every suitable look |
 | Motion graphics | `$SFS/motion/template.html`, `$SFS/motion/render_frames.py preview\|draft\|final`, card page builder `$SFS/motion/cards.py` (cloud route), graphics sounds `$SFS/scripts/ui_sounds.py` (a sound on every graphic animation), worked example `$SFS/motion/example_when_clients_go_quiet.html` |
@@ -230,18 +232,19 @@ Ask in 2 rounds of 3–4. Recommended answers (from Part 1 "SAVED SETTINGS"):
 | Pacing | Quick and punchy, tight sentence pauses | Natural pauses |
 | Framing | Active tracking — speaker centred with headroom | Fixed crop |
 | Caption font | Helvetica Neue Black (Inter Black if not installed; owner's update Nov 17, replaces Part 1's "Bold") | Helvetica Neue Bold / Inter / Montserrat / their own installed font |
-| Caption entry | Small push up into place | Drop down from above / no movement |
+| Caption entry | Blur-glide: rises into place while it comes into focus, easy ease; key phrases glide in slower | A plain push up / drop from above / no movement |
 | Caption size | 93 at 1080 portrait | Smaller 80 / Larger 105 |
 | Caption position | 56% of frame height | Lower 62% / Higher 50% |
 | Words per caption | Up to 3 words, 14 characters | Up to 2 words / up to 4 words |
-| How captions appear | Whole caption at once | Word by word as spoken, left to right (`--reveal word`) |
+| How captions appear | Word by word as spoken, each word blurring into focus as it rises into place | Whole caption at once (`--reveal cue`) |
 | Camera profile | Normal video (what phones record unless Log is switched on) | iPhone Apple Log / Apple Log 2 · Sony S-Log3 |
 | Colour grade | None | A look from the built-in library (show the preview sheet) · Light house grade · their own LUT file |
 | Music | None | Their own licensed track (they provide the file) |
 | Logo / headline box / end card | None | — |
 
 Record the answers in `<project>/_project.md`. Map them to the engine:
-- Font/size/position/words/entry → `make_caption_preset.py --font auto|helvetica-black|helvetica|inter-black|inter|montserrat|"<Font Full Name>" --size 93 --y 56 --max-words 3 --max-chars 14 --entry up|down|none --canvas 1080`
+- Font/size/position/words/entry → `make_caption_preset.py --font auto|helvetica-black|helvetica|inter-black|inter|montserrat|"<Font Full Name>" --size 93 --y 56 --max-words 3 --max-chars 14 --canvas 1080`
+  (the entrance is blur-glide with easy ease unless the client wants the plain one: `--entry up|down|none`)
   (`auto` = Helvetica Neue Black, else Inter Black. Fonts are stored by PostScript name: the renderer silently
   swaps in plain Helvetica for display names like "Helvetica Neue Bold". Check `"weights"` in its output.)
 - Framing: tracking is the engine default. "Fixed crop" → `"lock_x": true` in `stages.reframe`.
@@ -320,9 +323,13 @@ For each chosen clip:
      — always pass `--words`: it keeps every caption inside one sentence/clause (tight pacing otherwise merges them).
      — choose indexes yourself: stressed words → strong, key words/numbers → emphasis, the single
      punch word → payoff. Keep it light.
+   - `zoom_plan.py <clip project> --client "<client>"` → gentle zooms on the key phrases and a small step on jump
+     cuts (on by default; `--clear` only if the client asked for none).
    - In `manifest.json` → `stages.captions`: `preset`, `words`, `director` (absolute paths), `"no_layout": true`.
 7. `engine.py <clip project>` → reframe → grade → captions → mix → leadfix → delivers
    `20_DELIVER/v1/<name>.mp4`. The cut is reused from cache.
+   Then `motion_check.py <clip project>` (add `--no-graphics "<why>"` when the plan has none or Part 2 is still to
+   come). If it says anything is static, fix what it names and render again. Never show a short that fails it.
 8. **Inspect the delivered video** (Part 1 §3.10): opening speech starts within ~50 ms and on the
    hook word, final words complete, the right person in frame in every shot, captions correct and
    readable, sound levels, dimensions 1080×1920, audio/video in sync. Pull frames, look at them, measure
@@ -357,10 +364,17 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    accent colour, density (every beat vs key beats; may drop a beat for readability), card copy
    (short UI labels vs the speaker's words), perspective and topic (whose screen is it? what's the
    content about?). If references conflict, don't ask again — let the style frames decide.
+   `cards.py` works on both routes: it sets `stages.mograph.html`, and `engine.py <clip project>` then builds the cards
+   into the short under the captions. Prefer it; use `render_frames.py final` only for graphics on a finished video.
 4. **Style frames (Step 4):** copy `$SFS/motion/template.html` → `10_WORK/motion/anim.html`, set the
    theme from the references and build 2–3 cards. Preview over the real footage:
    `render_frames.py preview --html anim.html --video <delivered.mp4> --out previews --times <t1> <t2>`
    Tile alternatives side by side, `open` the sheet, ask the Step 4 questions. (training log, `--stage graphics`)
+   **The motion standard, every card (not optional):** few graphics, but every one moves well. Each piece blurs into
+   focus as it rises into place with easy ease, the card builds line by line on the spoken words, and it leaves the
+   same way. That is what `cards.py` and the template's `card()` / `pop()` / `grow()` do: use them. Never lay still
+   images (PNG cards, plain fades) over the video. If the graphics renderer is missing, stop and fix it
+   (`setup_check.py` says how) instead of drawing the cards another way.
 5. **Build (Step 5):** one card per beat; `W` windows; keyframes land on trigger words (start the
    move 0.25–0.4 s early); easy ease; ~0.1 s overlap between cards; ≥ ~2 s on screen per card.
    The worked example `$SFS/motion/example_when_clients_go_quiet.html` shows a complete 5-card build.

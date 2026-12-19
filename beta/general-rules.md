@@ -4,14 +4,15 @@ These rules were learned from real editing sessions and apply to every beta vide
 universal default profile. A tester's own request always wins over a rule here.
 
 ## Script-read phone videos (the usual beta video)
-- Keep the speaker full screen the whole time and put graphics over the top. Keep graphics light and few
-  (simple cards in the top third, no heavy motion): heavy motion graphics feel overproduced and AI-made.
+- Keep the speaker full screen the whole time and put graphics over the top. Few graphics
+  (simple cards in the top third), but every one moves well: still cards that only fade in feel static and AI-made.
 - Never clip a line's last word. Leave about 0.3 s after each line and about 0.12 s before it, so the cuts
   don't feel rushed.
-- Show the whole spoken line as the caption (max 2 lines, plain white with a soft shadow, commas kept), not word
-  by word, so it is easy to read.
-- Give overlay cards soft rounded corners (about 40 px, or pill shapes) and a quick soft fade-in, not sharp boxes
-  that pop on.
+- Captions appear word by word as spoken, up to 4 words at a time, each word blurring into focus as it rises into
+  place (plain white, soft shadow, commas kept). Two to four key phrases glide in more slowly.
+- Give overlay cards soft rounded corners (about 40 px, or pill shapes). They blur in with easy ease and build line by
+  line on the spoken words; never sharp boxes that pop on, never a plain fade.
+- Add gentle zooms: a slow push on key phrases and a small step on jump cuts, never across a cut.
 
 ## Length and structure
 - Aim for 30 s or less (20 to 30 s) for YouTube Shorts and never over 40 s. Instagram and TikTok have no hard cap,

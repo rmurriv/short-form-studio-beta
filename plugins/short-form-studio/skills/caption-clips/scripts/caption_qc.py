@@ -30,26 +30,32 @@ from pathlib import Path
 def text_timeline_errors(text_path):
     """Check the foreground phrases, excluding intentionally concurrent shadow/bubble layers."""
     errors = []
-    previous_end = None
-    cue_count = 0
+    cues, order = {}, []                # events of one caption share a Name (blur-glide: each word has its own events)
     def seconds(value):
         h, m, sec = value.split(":")
         return int(h) * 3600 + int(m) * 60 + float(sec)
     for line_number, line in enumerate(Path(text_path).read_text().splitlines(), 1):
         if not line.startswith("Dialogue: 1,"):
             continue
-        cue_count += 1
         try:
             fields = line.split(",", 9)
             start, end = seconds(fields[1]), seconds(fields[2])
             if not (0 <= start < end < float("inf")):
                 errors.append(f"invalid text cue duration at line {line_number}")
-            if previous_end is not None and start < previous_end - 0.000001:
-                errors.append(f"overlapping text phrases at {start:.2f}s (line {line_number})")
-            previous_end = max(previous_end or 0, end)
+            key = fields[4] or f"line {line_number}"
+            if key not in cues:
+                cues[key] = [start, end, line_number]
+                order.append(key)
+            else:
+                cues[key] = [min(cues[key][0], start), max(cues[key][1], end), cues[key][2]]
         except (ValueError, IndexError):
             errors.append(f"malformed text cue at line {line_number}")
-    if not cue_count:
+    previous_end = None
+    for start, end, line_number in (cues[k] for k in order):
+        if previous_end is not None and start < previous_end - 0.000001:
+            errors.append(f"overlapping text phrases at {start:.2f}s (line {line_number})")
+        previous_end = max(previous_end or 0, end)
+    if not cues and not errors:
         errors.append("no foreground caption phrases found")
     return errors
 

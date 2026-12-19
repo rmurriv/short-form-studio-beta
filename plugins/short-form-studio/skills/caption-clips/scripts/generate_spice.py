@@ -64,6 +64,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
 import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import glide
 _sys.path.insert(0, VIBE_SHARED)
 try:
     from fast_encode import encoder_args, encoder_args_for   # Brand fast-render standard (VideoToolbox HW, ~4x vs libx264)
@@ -85,10 +87,39 @@ NUMWORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eigh
             "hundred", "thousand", "million", "billion", "trillion", "percent", "dollars", "grand"}
 
 
+CASE = None            # layout.case: None = the lower-case house look | "normal" = as written, with , ? ! | "upper"
+
+
+def as_written(words: list, source: list) -> int:
+    """Put the transcript's own capitals and punctuation back on the formatted words (layout.case "normal"/"upper").
+    Matched on start time, and only where the letters agree: numbers the formatter rewrote ("five thousand" -> "$5K")
+    keep their new form and take the punctuation of the last word they replaced. Returns how many were restored."""
+    plain = lambda w: "".join(c for c in str(w).lower() if c.isalnum())
+    n = 0
+    for i, w in enumerate(words):
+        t0 = float(w["start"]) - 0.02
+        t1 = float(words[i + 1]["start"]) - 0.02 if i + 1 < len(words) else float("inf")
+        src = [s for s in source if t0 <= float(s["start"]) < t1]
+        if not src:
+            continue
+        said = " ".join(str(s["word"]).strip() for s in src)
+        # a number said on its own ("Two, hand off…") stays a word, like the sentence around it
+        if plain(said) == plain(w["word"]) or len(src) == 1 and plain(said) in NUMWORDS:
+            w["word"] = said
+            n += 1
+        else:
+            w["word"] = w["word"].rstrip(".,?!") + said[len(said.rstrip(".,?!")):]
+    return n
+
+
 def disp(word: str) -> str:
     """Displayed token: drop terminal . and , (keep ? ! ' $ % # and inner punctuation), keep I-forms,
     and PRESERVE proper-noun / acronym capitalization (Apollo Creed, Bangladesh, AI) — the transcript
     is already lowercased by normalize_simple, so any remaining uppercase is intentional."""
+    if CASE:
+        t = word.strip()
+        t = t[:-1] if t.endswith(".") and not t.endswith("..") else t      # no full stop on a caption; , ? ! stay
+        return t.upper() if CASE == "upper" else t
     t = word.strip().rstrip(".,")
     if t in KEEP_I:
         return t
@@ -176,10 +207,18 @@ def main() -> int:
     ap.add_argument("--min-cue-dur", type=float, default=None,
                     help="Override min on-screen seconds per caption. Lower (~0.25) for fast talkers "
                          "whose captions otherwise lag behind the audio.")
+    ap.add_argument("--source-words", type=Path, default=None,
+                    help="the punctuated transcript the words came from: gives back capitals and punctuation when "
+                         "the preset's layout.case is normal or upper")
     a = ap.parse_args()
 
+    global CASE
     P = json.loads(a.preset.read_text())
     words = json.loads(a.transcript.read_text())["words"]
+    CASE = {"normal": "normal", "upper": "upper"}.get(P.get("layout", {}).get("case"))
+    if CASE and a.source_words and a.source_words.exists():
+        print(f"caption case {CASE}: {as_written(words, json.loads(a.source_words.read_text())['words'])} "
+              f"of {len(words)} words as written")
     N = len(words)
     if not N:
         print("No words in transcript."); return 1
@@ -506,6 +545,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 f"l {x0:.0f} {y0 + r:.0f} b {x0:.0f} {y0:.0f} {x0 + r:.0f} {y0:.0f} {x0 + r:.0f} {y0:.0f}")
     bubble_ev = []
     ev = []
+    # Blur-glide entrance (animation.motion, see glide.py): its own text and shadow events, used for the burn instead
+    # of `ev`, which stays the plain version (Premiere SRT export).
+    GLIDE = an.get("motion") == "blur-glide" and shadow_mode == "premiere"
+    BLUR_PX = float(an.get("entry_blur_px", 18)); GLOW = bool(an.get("keyword_glow", False))
+    px = H / 1920.0
+    glide_text, glide_shadow, n_phrase = [], [], 0
     for ci, ch in enumerate(chunks):
         st = starts[ci]
         # ASR can timestamp a later phrase before the preceding one. Advance the
@@ -557,7 +602,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 return ""
             return f"\\alpha&HFF&\\t({ms},{ms + max(1, op_ms)},\\alpha&H00&)"
 
-        def body_at(t0, shadow=False):
+        def body_at(t0, shadow=False, only=None):
+            """The line's text. only: a set of word indexes to show, the rest laid out but invisible (blur-glide)."""
             out = []
             for idx in ch:
                 fam = weights.get(weight_of(idx), base_family)
@@ -570,8 +616,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 sz = cue_sz
                 scale = f"\\fscx{sz}\\fscy{sz}" if sz != 100 else ""
                 color = "" if shadow else f"\\1c{ass_color(color_hex(idx))}"
-                out.append(f"{{\\fn{fam}\\b{BOLD}{TRACKING_TAG}\\i0\\fax{f}{scale}{color}{reveal(idx, t0)}}}{text}")
-            return " ".join(out)
+                show = reveal(idx, t0) if only is None else ("@A@" if idx in only else "\\alpha&HFF&")
+                out.append(f"{{\\fn{fam}\\b{BOLD}{TRACKING_TAG}\\i0\\fax{f}{scale}{color}{show}}}{text}")
+            # tight letter spacing is for letters: the gap between words stays open ("youbought" otherwise)
+            gap = f"{{\\fsp{FS * .05:.1f}}} " if float(P.get("letter_spacing_em") or 0) < 0 else " "
+            return gap.join(out)
 
         toks = [body_at(st)]
 
@@ -664,6 +713,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                        f"\\1a&H{op_a:02X}&\\t(0,{op_ms},\\1a&H00&)"
                        f"\\shad{shad}\\blur{blur}\\4c{ass_color(sh_c)}\\4a&H{sh_a:02X}&\\3c{ass_color(stroke_c)}}}")
                 ev.append(f"Dialogue: 0,{ts(st)},{ts(en)},the reference editor,,0,0,0,,{pre}{body}")
+        if GLIDE:
+            phrase = any(weight_of(i) == "payoff" for i in ch)
+            groups = [[i] for i in ch] if REVEAL == "word" else [list(ch)]
+            for g in groups:
+                onset = round(min(max(st, float(words[g[0]]["start"])) if REVEAL == "word" else st, en - 0.02), 2)
+                seq = glide.steps(onset, en, "phrase" if phrase else "word", px, BLUR_PX, n_phrase)
+                cuts = [tr[0]] if tr else []
+                for t0, t1, x0, y0, x1, y1, b0, b1, o0, o1 in seq:
+                    # a still step that spans a camera change is split there, so the caption snaps on the cut
+                    edges = [t0] + [c for c in cuts if t0 < c < t1] + [t1]
+                    for s0, s1 in zip(edges, edges[1:]):
+                        if ts(s0) == ts(s1):
+                            continue
+                        y = (tr[1] if s0 < tr[0] else tr[2]) if tr else y_at((st + en) / 2.0)
+                        ms = max(1, int(round((s1 - s0) * 1000)))
+                        a0, a1 = (f"&H{int(round(255 * (1 - o))):02X}&" for o in (o0, o1))
+                        fade = f"\\alpha{a0}" + (f"\\t(0,{ms},\\alpha{a1})" if a0 != a1 else "")
+                        blr = f"\\blur{b0:.1f}" + (f"\\t(0,{ms},\\blur{b1:.1f})" if b0 != b1 else "")
+                        def place(ox=0, oy=0):
+                            p0 = f"{CX + x0 + ox:.1f},{y + y0 + oy:.1f}"
+                            if (x0, y0) == (x1, y1):
+                                return f"\\an5\\pos({p0})"
+                            return f"\\an5\\move({p0},{CX + x1 + ox:.1f},{y + y1 + oy:.1f},0,{ms})"
+                        head = f"{ts(s0)},{ts(s1)}"
+                        txt = body_at(s0, only=set(g)).replace("@A@", fade)
+                        if GLOW and phrase:
+                            soft = body_at(s0, only=set(g)).replace(
+                                "@A@", f"\\alpha&H{int(255 - 110 * o1):02X}&")
+                            glide_text.append(f"Dialogue: 1,{head},the reference editor,cue{ci},0,0,0,,"
+                                              f"{{{place()}\\bord0\\shad0\\blur{max(b0, 14 * px):.1f}}}{soft}")
+                        glide_text.append(f"Dialogue: 1,{head},the reference editor,cue{ci},0,0,0,,"
+                                          f"{{{place()}\\shad0{blr}\\3c{ass_color(stroke_c)}}}{txt}")
+                        sbody = body_at(s0, shadow=True, only=set(g)).replace("@A@", fade)
+                        glide_shadow.append(f"Dialogue: 0,{head},SpiceShadow,cue{ci},0,0,0,,"
+                                            f"{{{place(pr_sh_dx, pr_sh_dy)}\\bord{pr_sh_spread}\\shad0\\blur0"
+                                            f"\\1c&H00000000&\\3c&H00000000&}}{sbody}")
+            n_phrase += phrase
         # under-caption gloss for any glossed word in this cue
         gtxt = next((gloss[str(i)] for i in ch if str(i) in gloss), None)
         if gtxt:
@@ -685,7 +771,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         import re as _re
         def _shadow_events(border):
             out = []
-            for line in ev:
+            gloss_ev = [l for l in ev if l.startswith("Dialogue: 0,") and ",SpiceShadow," not in l]
+            for line in (glide_shadow + gloss_ev if GLIDE else ev):
                 if line.startswith("Dialogue: 0,"):
                     l = line
                     l = _re.sub(r'\\bord\d+', f'\\\\bord{border}', l)
@@ -703,6 +790,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         text_ass_path    = a.out.with_name(a.out.stem + "_text.ass")
         shadow_ass_path.write_text(hdr + "\n".join(_shadow_events(pr_sh_border)) + "\n")
         shadow2_ass_path.write_text(hdr + "\n".join(_shadow_events(pr_sh2_border)) + "\n")
+        plain_ev = text_ev                      # one event per caption: what the Premiere export reads
+        if GLIDE:
+            glide_text = [no_ligatures(l) for l in glide_text]
+            glide_shadow = [no_ligatures(l) for l in glide_shadow]
+            shadow_ass_path.write_text(hdr + "\n".join(_shadow_events(pr_sh_border)) + "\n")
+            shadow2_ass_path.write_text(hdr + "\n".join(_shadow_events(pr_sh2_border)) + "\n")
+            text_ev = glide_text
+            print(f"blur-glide entrance: {len(chunks)} captions, {n_phrase} key phrase(s)")
         text_ass_path.write_text(hdr + "\n".join((bubble_ev + text_ev) if BUB else text_ev) + "\n")
         print(f"premiere gblur: wrote shadow blobs (border {pr_sh_border}/{pr_sh2_border}) + {len(text_ev)} text cues")
         # Auto-export a styled SRT for Premiere caption track import.
@@ -712,7 +807,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             import subprocess as _sp, sys as _sys
             _exp = Path(__file__).parent / "export_premiere_srt.py"
             _srt_out = text_ass_path.with_suffix(".srt")
-            _r = _sp.run([_sys.executable, str(_exp), str(text_ass_path),
+            _plain = text_ass_path.with_name(a.out.stem + "_plain.ass")
+            _plain.write_text(hdr + "\n".join(plain_ev) + "\n")
+            _r = _sp.run([_sys.executable, str(_exp), str(_plain),
                           "--out", str(_srt_out), "--split"],
                          capture_output=True, text=True)
             if _r.returncode == 0:

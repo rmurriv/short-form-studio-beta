@@ -60,6 +60,8 @@ Before animating, render 2–3 still frames of the cards over actual frames from
 
 Build the whole piece as one HTML page (`anim.html`) with a function `setTime(t)` that sets every element's opacity, transform and blur for a given second. No CSS transitions or timers: the same `t` always gives the same frame, so the render is frame-exact and repeatable.
 
+Few graphics, but every one moves well. Every piece blurs into focus as it rises into place (easy ease), cards build line by line on the spoken words, and nothing on screen is ever a still image that fades in. Use the template's `card()`, `pop()` and `grow()`.
+
 **Easing: easy ease on every keyframe**
 
 **Card in and out (slowed for readability)**

@@ -77,6 +77,7 @@ _DEPS = [
     _acq("caption-clips/scripts/spice_format.py"),
     _acq("caption-clips/scripts/generate_spice.py"),
     _acq("caption-clips/scripts/agent_style.py"),
+    _acq("caption-clips/scripts/glide.py"),
 ]
 
 def _dep_hash() -> str:

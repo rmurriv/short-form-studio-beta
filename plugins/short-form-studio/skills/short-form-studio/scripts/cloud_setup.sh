@@ -23,7 +23,18 @@ mkdir -p "$SFS"
   requests httpx num2words wordfreq pyspellchecker yt-dlp faster-whisper playwright "av>=11,<19" || step "pip had a problem"
 
 step "graphics renderer and speech-to-text model"
-"$PY" -m playwright install --with-deps chromium chromium-headless-shell >/dev/null 2>&1 || step "the graphics renderer had a problem" &
+# The renderer draws every card and its motion, so it gets three tries, and a failure says why.
+RLOG="$SFS/graphics-renderer.log"; : > "$RLOG"
+renderer() {
+  for n in 1 2 3; do
+    "$PY" -m playwright install --with-deps chromium chromium-headless-shell >>"$RLOG" 2>&1 && return 0
+    sleep $((n * 3))
+  done
+  step "GRAPHICS RENDERER NOT INSTALLED: $(grep -iE 'error|failed|denied|403|getaddrinfo' "$RLOG" | tail -1 | cut -c1-200)"
+  step "  it downloads from cdn.playwright.dev and playwright.download.prss.microsoft.com: allow both, then run this again (full log: $RLOG)"
+  return 1
+}
+renderer &
 HF_HUB_DISABLE_XET=1 "$PY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
   >/dev/null 2>&1 || step "the speech-to-text model had a problem" &
 wait

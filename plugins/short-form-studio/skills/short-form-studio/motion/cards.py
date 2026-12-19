@@ -44,7 +44,7 @@ def windows(words, spec):
     out = []
     for c in spec:
         said = time_of(words, c["start"])
-        a = max(0.0, said - LEAD)
+        a = said - LEAD if said > LEAD else -0.3      # an opening card is already on its way in on frame 1
         e = c["end"]
         if e == "end":
             b = end_of_short
@@ -66,7 +66,7 @@ def events(words, spec):
     on, the box moving out. Seconds on the short's timeline, sorted."""
     ev, end_of_short, ex = [], float(words[-1]["end"]) + 0.3, exit_seconds()
     for k, (c, (a, b)) in enumerate(zip(spec, windows(words, spec)), 1):
-        ev.append({"kind": "card_in", "t": round(a, 3), "card": k})
+        ev.append({"kind": "card_in", "t": round(max(0.0, a), 3), "card": k})
         for j, (_, on) in enumerate(c.get("lines", [])):
             ev.append({"kind": "line_in", "t": round(time_of(words, on, a) - 0.3, 3), "card": k, "line": j + 1})
         if b < end_of_short - 0.01:                    # a card that stays to the end never animates out
@@ -94,14 +94,17 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None):
     W, cards, pops = [], [], []
     for k, (c, (a, b)) in enumerate(zip(spec, windows(words, spec)), 1):
         W.append(f"c{k}:[{a:.2f},{b:.2f}]")
-        body = f'<div class="eyebrow"><span class="dot"></span>{html.escape(c["eyebrow"])}</div>'
+        body = f'<div class="eyebrow" id="c{k}e"><span class="dot"></span>{html.escape(c["eyebrow"])}</div>'
+        pops.append(f"pop($('c{k}e'),t,{a + 0.12:.2f});")          # the card builds: label, title, then each line
         if c.get("title"):
-            body += (f'<div class="title" style="font-size:62px;font-weight:700;margin-top:10px;line-height:1.08">'
+            pops.append(f"pop($('c{k}t'),t,{a + 0.22:.2f});")
+            body += (f'<div class="title" id="c{k}t" style="font-size:62px;font-weight:700;margin-top:10px;line-height:1.08">'
                      f'{html.escape(c["title"])}</div>')
         for j, (text, on) in enumerate(c.get("lines", [])):
             pid = f"c{k}l{j}"
-            body += (f'<div class="title" id="{pid}" style="font-size:{line_px}px;font-weight:700;margin-top:10px;'
-                     f'opacity:0;line-height:1.1">{html.escape(text)}</div>')
+            body += (f'<div class="grow" id="{pid}w"><div class="title" id="{pid}" style="font-size:{line_px}px;font-weight:700;margin-top:10px;'
+                     f'opacity:0;line-height:1.1">{html.escape(text)}</div></div>')
+            pops.append(f"grow($('{pid}w'),t,{time_of(words, on, a) - 0.4:.2f});")
             pops.append(f"pop($('{pid}'),t,{time_of(words, on, a) - 0.3:.2f});")
         cards.append(f'<div class="card" id="c{k}">{body}</div>')
     s = apply_theme(TEMPLATE.read_text(), theme).replace("--card-top: 1225px;", f"--card-top: {card_top}px;")

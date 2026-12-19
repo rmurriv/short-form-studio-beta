@@ -36,6 +36,7 @@ Fields (all optional; dotted paths for --set; values are JSON when they parse, e
   pacing.cut_breaths         true | false (tighten.py --cut-breaths)
   framing                    tracking | fixed
   captions.font|size|y|max_words|max_chars|entry|color|reveal (cue | word)
+  captions.entry_motion      blur-glide | none   captions.entry_blur_px, letter_spacing_em, case (normal|lower|upper)
   grade.profile|look|strength
   music                      "" or an absolute path
   graphics.route             local | higgsfield | none          graphics.frequency  key-beats | every-beat
@@ -53,7 +54,9 @@ UNLOCK_AFTER = 5
 DEFAULT = "default"
 SHIPPED_DEFAULT = Path(__file__).resolve().parents[1] / "references" / "default-profile.json"
 CAPTION_ARGS = [("font", "--font"), ("size", "--size"), ("y", "--y"), ("max_words", "--max-words"),
-                ("max_chars", "--max-chars"), ("entry", "--entry"), ("color", "--color"), ("reveal", "--reveal")]
+                ("max_chars", "--max-chars"), ("entry", "--entry"), ("color", "--color"), ("reveal", "--reveal"),
+                ("entry_motion", "--motion"), ("entry_blur_px", "--entry-blur"), ("letter_spacing_em", "--letter-spacing"),
+                ("case", "--case"), ("keyword_glow", "--keyword-glow")]
 
 
 def home() -> Path:
@@ -167,7 +170,8 @@ def describe(p: dict) -> str:
         ("Pacing", "pacing" in p and ("quick and punchy" if p["pacing"].get("max_pause", 1) <= 0.2 else "natural")
                    + (", breaths cut" if p["pacing"].get("cut_breaths") else "")),
         ("Captions", c and f"{c.get('font', 'auto')} {c.get('size', 93)}, at {c.get('y', 56)}%, up to "
-                           f"{c.get('max_words', 3)} words, entry {c.get('entry', 'up')}"
+                           f"{c.get('max_words', 3)} words, "
+                           + ("blurring into focus" if c.get("entry_motion") == "blur-glide" else f"entry {c.get('entry', 'up')}")
                            + (", words appear as spoken" if c.get("reveal") == "word" else "")
                            + (f", {c['case']} case" if c.get("case") else "")
                            + (", moving around the frame" if str(c.get("placement", "")).startswith("moving") else "")),
@@ -225,8 +229,12 @@ def main():
             own = [k for k, _ in flatten(cur) if not k.startswith("_")]
             print(f"  (Built on the universal default; this kit sets {len(own)} field(s) of its own.)")
     elif a.cmd == "caption-args":
-        c = eff.get("captions", {})
-        print(" ".join(f"{flag} {json.dumps(c[k]) if isinstance(c[k], str) and ' ' in c[k] else c[k]}"
+        c = dict(eff.get("captions", {}))
+        own = (cur or {}).get("captions", {}) if not is_default(a.client) else {}
+        if "entry" in own and "entry_motion" not in own:     # a kit that chose its own entrance keeps it
+            c["entry_motion"] = "none"
+        fmt = lambda v: json.dumps(v) if isinstance(v, bool) or isinstance(v, str) and " " in v else v
+        print(" ".join(f"{flag} {fmt(c[k])}"
                        for k, flag in CAPTION_ARGS if k in c))
     elif a.cmd == "approved":
         if not a.n or a.n < 1:

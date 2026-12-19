@@ -27,7 +27,9 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    to the current environment in **one** update_environment call (never one host at a time), with the same
    one-sentence explanation.
 3. Run `scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
-   still blocked, ask to allow only that one host, saying why in one sentence.
+   still blocked, ask to allow only that one host, saying why in one sentence. **`graphics_browser` must be ok before
+   you build any graphics.** If it isn't, both playwright hosts above must be allowed, then run the setup again.
+   Never work around it with still-image cards.
 4. Training stays **off** (`training.py` is never switched on in beta). Never connect or look for anyone's notes.
 
 ## 4. Getting the video in
@@ -50,13 +52,16 @@ universal default profile. On later videos ask only "Same style as last time?"
 ## 6. Style rules for every beta video
 Apply `beta/general-rules.md` on top of the editor's universal default profile. For a phone clip where someone
 reads a script to camera (the usual beta video), these matter most:
-- Keep the speaker full screen the whole time. Graphics stay light and few (simple rounded cards in the top
-  third), never heavy motion graphics, which look overproduced and AI-made.
-- Captions show the whole spoken line (at most 2 lines, plain white with a soft shadow), not word by word: save
-  `captions.reveal=cue` in their profile and build the caption preset with `--reveal cue`.
-- Captions are in normal sentence case with commas, question marks and apostrophes kept. The editor's caption
-  step lowercases words and drops end punctuation by default, so fix the caption file before it is burned in.
-  A line that continues a sentence starts with a lowercase letter.
+- Keep the speaker full screen the whole time. **Few graphics, but every one moves well**: two to four simple rounded
+  cards in the top third, each blurring into focus as it rises into place with easy ease, building line by line
+  on the spoken words. Build them with the editor's `cards.py`, so the engine renders them into the short. Never
+  draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
+- Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
+  preset with `profile.py caption-args` and add `--size 116`). Up to 4 words at a time, plain white with a soft shadow,
+  clear of the chin (about `--y 66` on a selfie clip). Mark two to four key phrases as `payoff`; they glide in slower.
+- Captions keep normal sentence case, commas, question marks and apostrophes by themselves. Check they did.
+- Gentle zooms are on by default: run `zoom_plan.py` before the render.
+- Run `motion_check.py` on the finished short. Never show a video that fails it.
 - Final sound: about -14 LUFS with peaks under -1 dB. Measure it and fix it before you show the video.
 - If the clip promises something it doesn't deliver (for example "three things" but the clip ends after two),
   say so and offer to cut that line **before** you render.

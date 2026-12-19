@@ -195,6 +195,8 @@ def do_burn(inp, out, gendir, work, env, args, preset):
                  "--out", str(ass), "--burn", str(inp), "--burn-out", str(out)]
     if stream.exists():
         spice_cmd.extend(["--style", str(stream)])
+    if (gendir / "transcript.json").exists():          # capitals and punctuation as written (preset layout.case)
+        spice_cmd.extend(["--source-words", str(gendir / "transcript.json")])
     if layout and Path(layout).exists():
         spice_cmd.extend(["--layout", str(layout)])
     run(spice_cmd, "render spice (generate_spice --burn, gblur shadow)", env)

@@ -1,7 +1,7 @@
 {
   "name": "single",
-  "description": "Single-cam monologue talking-head short (no numbered tabs). Same chain as listicle. Use when the clip is one continuous answer without the rapid-fire numbered structure.",
-  "stages": ["cut", "reframe", "grade", "captions", "mix", "leadfix"],
+  "description": "Single-cam monologue talking-head short (no numbered tabs). cut, reframe, grade, zoom (gentle camera moves, scripts/zoom_plan.py), mograph (10_WORK/motion/anim.html, under the captions), captions, mix, sfx, leadfix; zoom, mograph and sfx pass through when not set. Use when the clip is one continuous answer without the rapid-fire numbered structure.",
+  "stages": ["cut", "reframe", "grade", "zoom", "mograph", "captions", "mix", "sfx", "leadfix"],
   "notes": {
     "reframe.preset": "talking-head (most common for desk talking-head) or stage if stage cam",
     "captions": "Plain spice style — no category tabs/pills. Use caption-clips generate_spice.py output without the tabs pass."

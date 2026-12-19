@@ -134,6 +134,7 @@ def main():
             },
             "reframe": reframe_cfg,
             "grade": {"filter": "eq=contrast=1.06:saturation=1.08:gamma=0.98,colorbalance=rm=0.015:gm=-0.022:bm=-0.035"},
+            "zoom": {"enabled": True},  # gentle camera moves; scripts/zoom_plan.py adds the key phrases
             "captions": captions_cfg,  # spice via spice_caption (re-transcribes cut audio); IGNORES any .ass — caption Y comes from the preset
             "mix": {
                 "music":      "",  # empty = no music bed (mix stays silent-safe). Add a track path to enable music.
@@ -150,7 +151,7 @@ def main():
         st = manifest["stages"]
         manifest["stages"] = {
             "ingest": {"clip": "00_SOURCE/clip.mp4", "clip_meta": "00_SOURCE/clip.json"},
-            "grade": st["grade"], "broll": {"clips": []}, "mograph": {"html": ""},
+            "grade": st["grade"], "zoom": st["zoom"], "broll": {"clips": []}, "mograph": {"html": ""},
             "captions": st["captions"], "mix": st["mix"], "sfx": {"cues": []}, "leadfix": st["leadfix"],
         }
     apply_local_brand_defaults(manifest, single_cam)
