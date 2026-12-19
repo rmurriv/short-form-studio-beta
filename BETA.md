@@ -16,8 +16,9 @@ cloud notes (`references/cloud_session.md`). Set `SFS` to that skill's folder in
 
 ## 3. Set-up (first session only)
 Aim for **one** approval tap. Start the install straight away and ask the brand questions while it runs.
-1. Call get_environment. If this session already runs on **"Short-Form Studio Beta"**, skip to step 3.
-2. Otherwise create it with create_environment: personal, `switch_session` "network_only", package managers and
+1. Call get_environment. If this session already runs on **"Short-Form Studio Beta"**, skip to step 3. If that
+   environment exists but this session is elsewhere, move onto it with switch_environment (one tap), then step 3.
+2. If it does not exist, create it with create_environment: personal, `switch_session` "network_only", package managers and
    MCP servers allowed, **no setup script** (step 3 installs the tools here), and all of these allowed hosts in
    that one call: huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co, cas-bridge.xethub.hf.co,
    cdn.playwright.dev, playwright.download.prss.microsoft.com, drive.google.com, drive.usercontent.google.com.
