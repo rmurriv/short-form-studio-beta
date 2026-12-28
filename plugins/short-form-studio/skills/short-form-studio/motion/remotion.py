@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Short-Form Studio — optional: graphics made with Remotion (animated UI, diagrams, charts, 3D), built into the short.
 
-  remotion.py setup                          once per computer: installs Remotion (free download, needs Node 18+)
+  remotion.py setup                          once per computer: installs Remotion and Remotion's own Claude skills, both
+                                             straight from Remotion (free download, needs Node 18+)
+  remotion.py decline                        the user doesn't want it: set-up stops offering it (`setup` undoes this)
   remotion.py new <clip project> [--client "<client>"] [--accent "#2F6BFF"] [--fresh]
       Run after `engine.py <project> --to zoom` and `speakers.py caption-height --apply`. Makes 10_WORK/remotion/ with
       Scene.tsx (write the graphics here), Kit.tsx (the house motion, word timing, the free area) and data.json (words,
@@ -12,7 +14,7 @@
 
 cards.py stays the default for simple cards: faster, nothing to install. Both can be in one short.
 Remotion is not part of Short-Form Studio and has its own licence: free for people and companies of up to 3, paid for
-larger companies (remotion.dev/license). Tell the user before `setup`.
+larger companies (remotion.dev/license). setup_check.py offers it with the other tools and says so.
 """
 import argparse, importlib.util, json, os, shutil, subprocess, sys
 from fractions import Fraction
@@ -22,6 +24,15 @@ HERE = Path(__file__).resolve().parent
 STARTER = HERE / "remotion_starter"
 HOME = Path(os.environ.get("SFS_REMOTION") or Path.home() / ".short-form-studio" / "remotion")
 MIN_ROOM = 170          # px: less than this holds no readable graphic
+
+
+# Remotion's skills are installed from Remotion's own repository, never shipped here (they carry no licence to share).
+SKILLS = ["skills@1.12.2", "add", "remotion-dev/skills", "--global", "--yes", "--agent", "claude-code", "--skill", "*"]
+
+
+def skills_ready():
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return (base / "skills" / "remotion-markup" / "SKILL.md").exists()
 
 
 def load(p):
@@ -42,8 +53,23 @@ def cmd_setup(a):
     shutil.copyfile(STARTER / "package.json", HOME / "package.json")
     r = subprocess.run([npm, "install", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=HOME, capture_output=True, text=True)
     ok = r.returncode == 0 and ready()
-    print(json.dumps({"ready": ok, "folder": str(HOME), **({} if ok else {"error": r.stderr[-800:]})}))
-    return 0 if ok else 1
+    out = {"ready": ok, "folder": str(HOME), **({} if ok else {"error": r.stderr[-800:]})}
+    if not skills_ready():
+        s = subprocess.run([shutil.which("npx") or "npx", "--yes", *SKILLS], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, env={**os.environ, "DISABLE_TELEMETRY": "1"})
+        if not skills_ready():
+            out["skills_error"] = (s.stderr or s.stdout)[-800:]
+    out["skills"] = skills_ready()
+    (HOME / "declined").unlink(missing_ok=True)
+    print(json.dumps(out))
+    return 0 if ok and out["skills"] else 1
+
+
+def cmd_decline(a):
+    HOME.mkdir(parents=True, exist_ok=True)
+    (HOME / "declined").write_text("The user chose not to install Remotion.\n")
+    print(json.dumps({"declined": True}))
+    return 0
 
 
 def free_area(S, seen, caps):
@@ -162,13 +188,13 @@ def cmd_render(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("setup")
+    sub.add_parser("setup"); sub.add_parser("decline")
     n = sub.add_parser("new"); n.add_argument("project", type=Path); n.add_argument("--client"); n.add_argument("--accent")
     n.add_argument("--fresh", action="store_true")
     s = sub.add_parser("still"); s.add_argument("project", type=Path); s.add_argument("times", type=float, nargs="+")
     r = sub.add_parser("render"); r.add_argument("project", type=Path)
     a = ap.parse_args()
-    return {"setup": cmd_setup, "new": cmd_new, "still": cmd_still, "render": cmd_render}[a.cmd](a)
+    return {"setup": cmd_setup, "decline": cmd_decline, "new": cmd_new, "still": cmd_still, "render": cmd_render}[a.cmd](a)
 
 
 if __name__ == "__main__":

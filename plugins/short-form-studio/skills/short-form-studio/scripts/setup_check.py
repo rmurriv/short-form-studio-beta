@@ -36,9 +36,10 @@ def run(cmd, timeout=60):
         return 1, str(e)
 
 
-def item(key, ok, what, why, fix=None, needs_user=False):
+def item(key, ok, what, why, fix=None, needs_user=False, optional=False):
     return {"check": key, "ok": bool(ok), "what": what, "why_it_matters": why,
-            "fix_command": None if ok else fix, "user_must_do_it": bool(needs_user and not ok)}
+            "fix_command": None if ok else fix, "user_must_do_it": bool(needs_user and not ok),
+            **({"optional": True} if optional else {})}
 
 
 def model_ready(cache, folder, weights):
@@ -64,13 +65,14 @@ def main():
                            "Install 'App Installer' from the Microsoft Store, then open a new terminal.", needs_user=True))
         inst = {"ffmpeg": "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements",
                 "python": "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements",
+                "node": "winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements",
                 "rclone": "winget install --id Rclone.Rclone -e --accept-source-agreements --accept-package-agreements"}
         after = " (then close and reopen Claude Code so it sees the new program)"
     elif not mac:
         sudo = "" if os.geteuid() == 0 else "sudo "
         apt = f"{sudo}apt-get update -qq && {sudo}env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "
         # libgl1 + glib: face tracking (OpenCV) needs them; noto emoji: emoji in captions and cards
-        inst = {"ffmpeg": apt + "ffmpeg fontconfig fonts-noto-color-emoji", "rclone": apt + "rclone",
+        inst = {"ffmpeg": apt + "ffmpeg fontconfig fonts-noto-color-emoji", "rclone": apt + "rclone", "node": apt + "nodejs npm",
                 "python": apt + "python3 python3-venv python3-pip libgl1 libglib2.0-0"}
         after = ""
     else:
@@ -81,7 +83,8 @@ def main():
                            '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
                            needs_user=True))
         B = brew or "brew"
-        inst = {"ffmpeg": f"{B} install ffmpeg", "python": f"{B} install python@3.12", "rclone": f"{B} install rclone"}
+        inst = {"ffmpeg": f"{B} install ffmpeg", "python": f"{B} install python@3.12", "rclone": f"{B} install rclone",
+                "node": f"{B} install node"}
         after = ""
 
     ff = shutil.which("ffmpeg")
@@ -183,6 +186,24 @@ def main():
                    "why_it_matters": "Default caption font. Inter Bold ships with the workflow as the fallback.",
                    "fix_command": None, "user_must_do_it": False})
 
+    # Remotion: richer graphics (animated app screens, charts). Installed with everything else on a new computer; every
+    # other part works without it.
+    rem = HOME / "remotion"
+    if not (rem / "declined").exists():
+        node = False
+        if shutil.which("node") and shutil.which("npx"):
+            code, out = run(["node", "-p", "+process.versions.node.split('.')[0]>=18"])
+            node = code == 0 and "true" in out
+        report.append(item("node", node, "Node.js 18 or newer (free)", "Runs Remotion, which makes the richer graphics.",
+                           inst["node"] + after, optional=True))
+        skills = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "skills" / "remotion-markup" / "SKILL.md"
+        cli = rem / "node_modules" / "@remotion" / "cli" / "remotion-cli.js"
+        report.append(item("remotion", cli.exists() and skills.exists(),
+                           "Remotion and its Claude skills (about 240 MB, from remotion.dev)",
+                           "Animated app screens, switches, charts and diagrams on the spoken words. Remotion is a separate "
+                           "tool with its own licence: free for people and companies of up to 3, paid for larger companies.",
+                           f'"{VPY}" "{PLUGIN_ROOT}/skills/short-form-studio/motion/remotion.py" setup', optional=True))
+
     if drive:
         rc = shutil.which("rclone")
         report.append(item("rclone", rc, "rclone (downloads from Google Drive)",
@@ -202,8 +223,8 @@ def main():
                        "Free up space (empty the " + ("Recycle Bin" if WIN else "Trash") + ", move old projects to an external drive).", True))
 
     missing = [r for r in report if not r["ok"]]
-    print(json.dumps({"ready": not missing, "python": str(VPY), "plugin_root": str(PLUGIN_ROOT),
-                      "missing": len(missing), "checks": report}, indent=2))
+    print(json.dumps({"ready": all(r.get("optional") for r in missing), "python": str(VPY), "plugin_root": str(PLUGIN_ROOT),
+                      "missing": len(missing), "optional_missing": [r["check"] for r in missing if r.get("optional")], "checks": report}, indent=2))
     return 0
 
 

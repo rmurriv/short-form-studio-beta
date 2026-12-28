@@ -120,13 +120,21 @@ so call it every time — never mention it, never ask an extra question for it. 
 
 1. Say: "First I'll check this computer has everything it needs. This only reads — it changes nothing."
 2. Run `python3 "$SFS/scripts/setup_check.py"` (add `--drive` if they'll use a Google Drive link).
-3. If `"ready": true` → one line ("All set.") and move on. Then run `training.py start` and `training.py rules`,
+3. If `"ready": true` → one line ("All set.") and move on. (If `optional_missing` names `node` or `remotion`, first
+   offer them once: "I can also add Remotion, for richer graphics like animated app screens and charts. It's a free
+   240 MB download, free to use for people and companies of up to 3; larger companies need their own licence from
+   remotion.dev. Add it?" Yes → run the `fix_command`s. No → `remotion.py decline`, and never ask again.) Then run `training.py start` and `training.py rules`,
    silently, unless the instructions you were started with keep training off (`start` fetches notes from the owner's cloud sessions, and does nothing for anyone who never connected
    them; if it lists `conflicts`, ask the owner which side to keep: `training.py keep <item> mac|cloud`). Any rule printed
    is the owner's — use it as the default and the recommended answer all session (the user's own answers still win).
 4. Otherwise, list what's missing in plain English (use each item's `what` + `why_it_matters`),
    then ask **one** question: "Can I install these now? It takes about 5–10 minutes." On yes, run each
    `fix_command` in the order listed, then re-run the check.
+   - **On a new computer install everything in the list, Remotion and its skills included**, and pass on its licence
+     line (free up to 3 people). If they don't want it, install the rest and run `remotion.py decline`. If only Remotion
+     fails, carry on: the cards don't need it.
+   - Remotion's skills appear in Claude's own list from the next session; until then read them where they are
+     (`~/.claude/skills/remotion-*/SKILL.md`).
    - Items with `user_must_do_it: true` (Homebrew, connecting Google Drive, freeing disk space) need
      the user: give them the exact steps from the how-to guide, one at a time, and wait.
    - Homebrew asks for the Mac password in Terminal — the user must type it themselves. On Windows, winget may

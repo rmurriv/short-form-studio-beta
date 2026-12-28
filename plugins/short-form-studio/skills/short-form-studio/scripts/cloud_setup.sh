@@ -47,6 +47,18 @@ speech() {
   return 1
 }
 speech &
+# Remotion (richer graphics) and Remotion's own Claude skills, both straight from Remotion. Optional: everything else works
+# without them. Free for people and companies of up to 3 (remotion.dev/license). SFS_NO_REMOTION=1 leaves them out.
+MLOG="$SFS/remotion.log"; : > "$MLOG"
+remotion() {
+  command -v npm >/dev/null || $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nodejs npm >>"$MLOG" 2>&1
+  mkdir -p "$SFS/remotion" && cd "$SFS/remotion" || return 1
+  npm install --ignore-scripts --no-audit --no-fund --save-exact @remotion/cli@4.0.552 remotion@4.0.552 react@19.2.0 react-dom@19.2.0 \
+    >>"$MLOG" 2>&1 || step "Remotion had a problem (optional; log: $MLOG)"
+  DISABLE_TELEMETRY=1 npx --yes skills@1.12.2 add remotion-dev/skills --global --yes --agent claude-code --skill '*' \
+    >>"$MLOG" 2>&1 </dev/null || step "Remotion's skills had a problem (optional; log: $MLOG)"
+}
 wait
+[ "${SFS_NO_REMOTION:-}" = 1 ] || { step "richer graphics (Remotion)"; ( remotion ); }
 step "done"
 exit 0

@@ -28,7 +28,7 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    Approve." If the environment is created but this session could not move onto it, add the same full host list
    to the current environment in **one** update_environment call (never one host at a time), with the same
    one-sentence explanation.
-3. Run `scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
+3. Run `SFS_NO_REMOTION=1 bash scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
    still blocked, add every host from step 2 that isn't allowed yet in one call, saying why in one sentence.
    Both `graphics_browser` and `whisper_model` must be ok before you edit: the setup script prints the reason when
    one isn't. **`graphics_browser` must be ok before

@@ -57,7 +57,7 @@ There is no screen here: where SKILL.md says `open <file>`, send the file to the
 | `drive.google.com` | clips shared from Google Drive by link |
 | `drive.usercontent.google.com` | same (where the file itself comes from) |
 
-   Already allowed by default: Ubuntu's and Python's package sites, GitHub, and `storage.googleapis.com` (OpusClip uploads).
+   Already allowed by default: Ubuntu's, Python's and Node's package sites (Remotion), GitHub (Remotion's skills), and `storage.googleapis.com` (OpusClip uploads).
    OpusClip's and Higgsfield's own tools are connectors and need no entry.
 3. **Plugin:** add it to the Claude account at claude.ai/customize/plugins, then start a new session.
 
