@@ -87,6 +87,7 @@ Engine pieces you will call (all bundled in this plugin):
 | Render engine | `$PLUGIN/skills/render/engine.py <project>` (`--to cut` = fast content draft, `--from <stage>` to force, `--bump` for a new version) |
 | Colour looks (LUTs) | `$SFS/scripts/luts.py list --profile <p>` and `$SFS/scripts/luts.py preview <video> --profile <p> --out <project>/10_WORK/looks.jpg --time <s>` — numbered sheet of the user's own frame in every suitable look |
 | Motion graphics | `$SFS/motion/template.html`, `$SFS/motion/render_frames.py preview\|draft\|final`, card page builder `$SFS/motion/cards.py` (both routes; places the cards clear of the head, captions and app buttons by itself), graphics sounds `$SFS/scripts/ui_sounds.py` (when the profile has `sfx.enabled` and there is a sound kit), worked example `$SFS/motion/example_when_clients_go_quiet.html` |
+| Richer graphics (optional): animated app screens, switches, charts, diagrams, maps, 3D | `$SFS/motion/remotion.py`; read `references/remotion.md` first |
 
 Deeper engine notes, if you need them: `$PLUGIN/skills/<render|caption-clips|horizontal-to-vertical|edit>/ENGINE_NOTES.md`.
 They were written for the original team; anything there about paid APIs (AssemblyAI, Groq, Gemini),
@@ -369,6 +370,7 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    accent colour, density (every beat vs key beats; may drop a beat for readability), card copy
    (short UI labels vs the speaker's words), perspective and topic (whose screen is it? what's the
    content about?). If references conflict, don't ask again — let the style frames decide.
+   A beat that shows an app screen, a process or a chart can be made with Remotion instead (`references/remotion.md`).
    Don't ask where the cards go: `cards.py` finds the free space (lower third, else above the head) in the framed
    picture. If it says nothing fits, do what its `fix` says; never place a card over the head.
    `cards.py` works on both routes: it sets `stages.mograph.html`, and `engine.py <clip project>` then builds the cards

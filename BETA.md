@@ -66,6 +66,7 @@ reads a script to camera (the usual beta video), these matter most:
   of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
   nothing fits, do what its `fix` says (usually two short lines per card); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
+- Don't use Remotion (the editor's optional extra graphics tool) in the beta: the cards need nothing installed.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
   preset with `profile.py caption-args` and add `--size 116`). Up to 4 words at a time, plain white with a soft shadow,
   clear of the chin: start at `--y 66`, run `engine.py <clip project> --to zoom`, then `speakers.py caption-height

@@ -1,0 +1,11 @@
+{
+  "name": "short-form-studio-remotion",
+  "private": true,
+  "description": "Installed into ~/.short-form-studio/remotion by motion/remotion.py setup. Remotion has its own licence: remotion.dev/license",
+  "dependencies": {
+    "@remotion/cli": "4.0.552",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.552"
+  }
+}

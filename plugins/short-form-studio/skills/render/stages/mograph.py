@@ -6,6 +6,7 @@ video. Captions come after this stage, so they always sit on top of the graphics
 
 Config:
   { "html": "/abs/10_WORK/motion/anim.html",   # no html (or "") = pass-through
+    "overlay": "/abs/10_WORK/remotion/overlay.mov",  # optional: a transparent movie (motion/remotion.py), on top of the page
     "alpha": true }                            # also keep a transparent graphics-only ProRes 4444 MOV next to the
                                                #   html (for Resolve / Premiere), default true
 Meta: frames rendered, alpha MOV path.
@@ -21,11 +22,39 @@ _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 RENDER = Path(__file__).resolve().parents[2] / "short-form-studio" / "motion" / "render_frames.py"
 
 
 def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
+    """The page first, then the overlay movie on top of it."""
+    over = config.get("overlay")
+    if not over:
+        return page(config, inputs, inputs_meta, project, out_path)
+    over = resolve_path(over, project)
+    if not Path(over).exists():
+        raise FileNotFoundError(f"mograph: overlay not found: {over}")
+    base = Path(out_path).with_name(Path(out_path).stem + "_page.mp4")
+    res = page(config, inputs, inputs_meta, project, base)
+    ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(base), "-i", str(over), "-filter_complex",
+        "[1:v][0:v]scale2ref[o][b];[b][o]overlay=0:0:eof_action=pass:format=auto,format=yuv420p[v]",
+        "-map", "[v]", "-map", "0:a:0", *__import__("venc").vt_args("20M"), "-c:a", "copy", "-movflags", "+faststart", str(out_path)])
+    base.unlink()
+    alpha = Path(project) / "10_WORK" / "motion" / "MOGRAPH_alpha.mov"      # what check-graphics and the editor's handover read
+    alpha.parent.mkdir(parents=True, exist_ok=True)
+    m = res["meta"].get("mograph")
+    if m and m.get("alpha_mov"):
+        tmp = alpha.with_name("_both.mov")
+        ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", m["alpha_mov"], "-i", str(over), "-filter_complex",
+            "[0:v][1:v]overlay=0:0:eof_action=pass:format=yuv444p10[v]", "-map", "[v]", "-c:v", "prores_ks", "-profile:v", "4",
+            "-pix_fmt", "yuva444p10le", "-vendor", "apl0", str(tmp)])
+        tmp.replace(alpha)
+    else:
+        shutil.copyfile(over, alpha)
+    return {"out": str(out_path), "meta": {**res["meta"], "mograph": {**(m or {}), "overlay": str(over), "alpha_mov": str(alpha)}}}
+
+
+def page(config, inputs, inputs_meta, project, out_path):
     prior = inputs[list(inputs.keys())[-1]]
     upstream = inputs_meta.get(list(inputs_meta.keys())[-1], {}) if inputs_meta else {}
     html = config.get("html")

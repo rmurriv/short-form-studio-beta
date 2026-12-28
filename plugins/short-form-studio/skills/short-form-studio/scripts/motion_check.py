@@ -11,7 +11,7 @@ Looks at what was actually rendered, not at the settings:
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
 client made (a simple caption entrance, zooms off, no graphics) is reported as "off on purpose", never as a fault.
 """
-import argparse, json, re, sys
+import argparse, json, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,6 +65,18 @@ def page(html, end):
     return out
 
 
+def overlay(mov, fps=15, size=(108, 192)):
+    """(seconds something is on screen, seconds it is changing, first second it shows) in a transparent movie."""
+    import numpy as np
+    w, h = size
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mov), "-vf", f"fps={fps},scale={w}:{h}", "-f", "rawvideo",
+                          "-pix_fmt", "rgba", "-"], capture_output=True, check=True).stdout
+    f = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 4).astype(np.int16)
+    on = (f[..., 3] > 24).any(axis=(1, 2))
+    moved = (np.abs(np.diff(f, axis=0)).max(axis=3) > 12).sum(axis=(1, 2)) > 4
+    return round(float(on.sum() / fps), 1), round(float(moved.sum() / fps), 1), float(on.argmax() / fps) if on.any() else None
+
+
 def latest(folder, pattern):
     fs = sorted(folder.glob(pattern), key=lambda f: f.stat().st_mtime) if folder.is_dir() else []
     return fs[-1] if fs else None
@@ -103,6 +115,18 @@ def check(project, no_graphics=None, probe=page):
         if still:
             problems.append(f"These graphics do not blur and ease in: {', '.join(still)}. Use card() and pop() from "
                             "motion/template.html.")
+    over = (m.get("mograph") or {}).get("overlay")
+    if over:
+        shown, moving, start = overlay(over)
+        out["overlay"] = {"seconds_on_screen": shown, "seconds_moving": moving}
+        if start is not None:
+            firsts.append(start)
+        if not shown:
+            problems.append("The Remotion overlay never shows anything.")
+        elif moving < 0.5:
+            problems.append("The Remotion graphics barely move: bring every piece in with Rise or Panel from Kit.tsx.")
+    if html or over:
+        pass
     elif no_graphics:
         out["graphics"] = {"off_on_purpose": no_graphics}
     else:
