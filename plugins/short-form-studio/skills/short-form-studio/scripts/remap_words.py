@@ -12,6 +12,8 @@ silence-snapped segment boundaries the cut stage used. No second Whisper run.
 
 Run AFTER the engine has built the cut stage (it reads the cut's .meta.json). A word is kept when
 its midpoint falls inside a kept segment; its start/end are clamped to that segment.
+Speech-to-text often stretches a word over the silence beside it, so word edges are first moved onto the voice, using
+the source's own sound around each segment. The source words file itself is not changed.
 """
 import argparse, json, sys
 from pathlib import Path
@@ -21,6 +23,31 @@ def latest_meta(project: Path, stage: str):
     metas = sorted((project / "10_WORK" / "stages" / stage).glob("*.meta.json"),
                    key=lambda p: p.stat().st_mtime)
     return json.loads(metas[-1].read_text()) if metas else None
+
+
+def onto_voice(proj, segs, words):
+    """Move word edges out of silence, measured on the source around each kept segment."""
+    here = Path(__file__).resolve()
+    sys.path[:0] = [str(here.parent), str(here.parents[3] / "lib" / "_shared")]
+    m = proj / "manifest.json"
+    cfg = (json.loads(m.read_text()).get("stages") or {}).get("cut") or {} if m.exists() else {}
+    spec = Path(cfg.get("spec") or "10_WORK/cuts.json")
+    spec = spec if spec.is_absolute() else proj / spec
+    if not cfg.get("source_audio") or not spec.exists() or \
+            any(s.get("source_audio") or s.get("source_video") for s in json.loads(spec.read_text())["segments"]):
+        return                                       # no source sound to measure, or several sources in one clip
+    src = Path(cfg["source_audio"])
+    src = src if src.is_absolute() else proj / src
+    from snap_silence import _read_window, loudness, quiet_level
+    from tighten import fix_word_timing, silences
+    for s in segs:
+        lo, hi = max(0.0, float(s["src_in"]) - 10), float(s["src_out"]) + 10
+        y = _read_window(src, lo, hi - lo)
+        db = loudness(y) if y is not None and len(y) > 1600 else None
+        level = quiet_level(db) if db is not None else None
+        if level:                                    # 0.2 s: shorter dips are inside words
+            fix_word_timing([w for w in words if w["end"] > s["src_in"] and w["start"] < s["src_out"]],
+                            [(a + lo, b + lo) for a, b in silences(db, 0.2, level=level[0])])
 
 
 def main():
@@ -48,6 +75,8 @@ def main():
         shift = float((lf or {}).get("meta", {}).get("head_trim", 0.0) or 0.0)
 
     words = json.loads(sw.read_text())["words"]
+    if latest_meta(proj, "cut"):
+        onto_voice(proj, segs, words)
     res = []
     kept_ids = set()
     for s in segs:

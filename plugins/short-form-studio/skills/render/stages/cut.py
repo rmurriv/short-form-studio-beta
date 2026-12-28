@@ -59,7 +59,9 @@ try:
 except Exception:
     _snap = None
 
-VERSION = "1.4.1"  # 1.4.1: frame rate read correctly from camera .mov files with timecode tracks.
+VERSION = "1.5.0"  # 1.5.0: the opening is trimmed to the voice (transcripts often time the first word too
+                   #        early, which left dead air before it); "keep_lead": true keeps a planned silent opening.
+                   # 1.4.1: frame rate read correctly from camera .mov files with timecode tracks.
                    # 1.4.0: parallel segment encodes, no re-encode for 1 segment, fast frame count,
                    #        and silence-snap actually loads now (a _VIBE_SHARED typo disabled it).
                    # 1.3.3: map first video/audio track only (iPhone APAC spatial audio broke the cut).
@@ -111,6 +113,10 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
                     in_t, out_t = si, so
             except Exception:
                 pass
+        if i == 0 and _snap is not None and not config.get("keep_lead"):
+            lead = _snap.voice_start(str(seg_a), in_t, out_t)
+            if lead is not None and lead > _snap.OPEN_MAX and out_t - in_t - lead > 0.3:
+                in_t += lead - _snap.OPEN_LEAD
         dur = round(out_t - in_t, 3)
         # Fade IN at the seam + (post-snap) fade OUT in the trailing silence — kills clicks/pops at joins.
         # The fade-out is safe ONLY because the cut now lands in silence; a blind fade-out on a mid-word

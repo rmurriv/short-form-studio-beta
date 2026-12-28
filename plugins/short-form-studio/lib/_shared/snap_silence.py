@@ -45,6 +45,52 @@ def quietest(src, t_lo, t_hi, sr=16000, win=0.01):
     return best_t
 
 
+def loudness(y, sr=16000, win=0.01):
+    """dB of every 10 ms, smoothed over 50 ms so a click or a dip inside a word doesn't count."""
+    n = int(win * sr)
+    f = len(y) // n
+    pw = np.mean(y[:f * n].reshape(f, n) ** 2, axis=1)
+    return 10 * np.log10(np.convolve(np.pad(pw, 2, mode="edge"), np.ones(5) / 5, "valid") + 1e-18)
+
+
+def quiet_level(db):
+    """(level under which there is no speech, room level), or None when the voice barely stands out from the room.
+    A quiet recording: 12 dB over its floor. A phone clip in a noisy room (voice less than 32 dB over the floor) has
+    no such gap, so the level goes between the room and the voice."""
+    loud, floor = np.percentile(db, 95), np.percentile(db, 5)
+    if loud - floor >= 32:
+        return min(loud - 20, max(floor + 12, -45)), floor
+    if loud - floor < 10:
+        return None
+    return floor + 0.5 * (loud - floor), floor
+
+
+def voice_start(src, t_in, t_out=None, look=6.0, win=0.01):
+    """Seconds after t_in at which the voice begins, or None if it can't be told. The room is measured on up to 10 s
+    of sound either side; a soft first consonant before the voice is kept."""
+    lo = max(0.0, t_in - 10)
+    y = _read_window(src, lo, t_in - lo + look + 10)
+    if y is None or len(y) < 1600:
+        return None
+    db = loudness(y)
+    level = quiet_level(db)
+    if level is None:
+        return None
+    first, last = int((t_in - lo) / win), int((min(t_out, t_in + look) if t_out else t_in + look) / win - lo / win)
+    on = db >= level[0]
+    for i in range(first, min(last, len(on) - 2)):
+        if on[i:i + 3].all():
+            soft = level[1] + 0.35 * (level[0] - level[1]) + 3
+            back = max(first, i - 12)                    # at most 0.12 s
+            while i > back and db[i - 1] > soft:
+                i -= 1
+            return round(max(0.0, i * win - (t_in - lo)), 3)
+    return None
+
+
+OPEN_LEAD, OPEN_MAX = 0.05, 0.10   # a short opens this long before the voice; more than OPEN_MAX is trimmed
+
+
 def snap_in(src, t, back=0.10, fwd=0.05):
     """Snap a segment START into the leading silence just before the word (quiet first sample,
     no previous-word tail dragged in). Returns the snapped time, or the original t if unavailable."""

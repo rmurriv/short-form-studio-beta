@@ -50,7 +50,7 @@
     "key_phrases_per_short": "2-4",
     "keyword_glow": true,
     "case": "normal",
-    "placement": "moving: above the head, beside the face, chest; never one fixed height",
+    "placement": "one shot: one height for the whole clip, under the chin (speakers.py caption-height). Several shots or framings: moving with them (above the head, beside the face, chest), never one fixed height",
     "entry_motion": "blur-glide"
   },
   "safe_area": {

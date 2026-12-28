@@ -120,7 +120,8 @@ so call it every time — never mention it, never ask an extra question for it. 
 
 1. Say: "First I'll check this computer has everything it needs. This only reads — it changes nothing."
 2. Run `python3 "$SFS/scripts/setup_check.py"` (add `--drive` if they'll use a Google Drive link).
-3. If `"ready": true` → one line ("All set.") and move on. (If `optional_missing` names `node` or `remotion`, first
+3. If `"ready": true` → one line ("All set.") and move on. (Instructions you were started with that rule Remotion out
+   win over everything about it here: don't offer or install it. Otherwise, if `optional_missing` names `node` or `remotion`, first
    offer them once: "I can also add Remotion, for richer graphics like animated app screens and charts. It's a free
    240 MB download, free to use for people and companies of up to 3; larger companies need their own licence from
    remotion.dev. Add it?" Yes → run the `fix_command`s. No → `remotion.py decline`, and never ask again.) Then run `training.py start` and `training.py rules`,
@@ -130,7 +131,7 @@ so call it every time — never mention it, never ask an extra question for it. 
 4. Otherwise, list what's missing in plain English (use each item's `what` + `why_it_matters`),
    then ask **one** question: "Can I install these now? It takes about 5–10 minutes." On yes, run each
    `fix_command` in the order listed, then re-run the check.
-   - **On a new computer install everything in the list, Remotion and its skills included**, and pass on its licence
+   - **On a new computer install everything in the list, Remotion and its skills included** (unless ruled out, see 3), and pass on its licence
      line (free up to 3 people). If they don't want it, install the rest and run `remotion.py decline`. If only Remotion
      fails, carry on: the cards don't need it.
    - Remotion's skills appear in Claude's own list from the next session; until then read them where they are
@@ -321,7 +322,8 @@ For each chosen clip:
    approved. (training log, `--stage draft`) Only then render the rest.
 6. Captions (from the corrected, timed words of the **cut**, per Part 1 §3.6) — no second Whisper run:
    - `remap_words.py <clip project> --source-words <source_words.json> --target cut --out 10_WORK/words_cut.json`
-   - If `remap_words.py` lists `CHECK_THESE_WORDS`, listen at those times; when a word is really spoken in the
+   - It moves words that speech-to-text stretched over a silence back onto the voice by itself.
+   - If `remap_words.py` still lists `CHECK_THESE_WORDS`, listen at those times; when a word is really spoken in the
      cut, correct its start/end in `source_words.json` (Whisper often stretches a word over a pause) and re-run it.
    - Fix any misheard words by hand (names, brands, numbers).
    - **Caption timing (always):** `tighten.py <clip project> --timing-only <the cut .mp4>` — moves word edges
@@ -331,11 +333,12 @@ For each chosen clip:
    - `spice_format.py --words 10_WORK/words_cut.json 10_WORK/spice_norm.json`, read it.
    - `director_template.py 10_WORK/spice_norm.json --out 10_WORK/director_stream.json --words 10_WORK/words_cut.json --strong <i,...> --emphasis <i,...> --payoff <i>`
      — always pass `--words`: it keeps every caption inside one sentence/clause (tight pacing otherwise merges them).
-     — choose indexes yourself: stressed words → strong, key words/numbers → emphasis, the single
-     punch word → payoff. Keep it light.
+     — choose indexes yourself: stressed words → strong, key words/numbers → emphasis, the two to four key
+     phrases → payoff (every word of each phrase). Keep it light.
    - `zoom_plan.py <clip project> --client "<client>"` → gentle zooms on the key phrases and a small step on jump
      cuts (on by default; `--clear` only if the client asked for none).
    - In `manifest.json` → `stages.captions`: `preset`, `words`, `director` (absolute paths), `"no_layout": true`.
+     `words` is `10_WORK/words_cut.json`, never `source_words.json` or `spice_norm.json`.
    - `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
      the framed picture and moves the captions down when they would cover it. Do it on every clip. If it says
      `"ok": false`, there is no room under the chin at this size: make the captions smaller.
@@ -345,8 +348,8 @@ For each chosen clip:
    `20_DELIVER/v1/<name>.mp4`. The cut is reused from cache.
    Then `motion_check.py <clip project>` (add `--no-graphics "<why>"` when the plan has none or Part 2 is still to
    come). If it says anything is static, fix what it names and render again. Never show a short that fails it.
-8. **Inspect the delivered video** (Part 1 §3.10): opening speech starts within ~50 ms and on the
-   hook word, final words complete, the right person in frame in every shot, captions correct and
+8. **Inspect the delivered video** (Part 1 §3.10): opening speech starts within 0.15 s and on the
+   hook word (the cut stage trims dead air before it, and `motion_check.py` measures it), final words complete, the right person in frame in every shot, captions correct and
    readable, sound levels, dimensions 1080×1920, audio/video in sync. Pull frames, look at them, measure
    the audio onset. Fix and re-render before showing the user.
 9. Show the user: `open` the video. Ask: "Happy with this edit, or want changes?" (training log, `--stage final`;

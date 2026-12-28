@@ -10,7 +10,9 @@ cards.json is a list, one entry per card, in order:
     "eyebrow": "THE MATH",                       # small label with the accent dot
     "title": "...",                              # optional big line, shown with the card
     "lines": [["$5K to buy", "five thousand"],   # optional lines, each pops on as its phrase is spoken
-              ["$40K to fix", "forty"]]}]
+              ["$40K to fix", "forty"]],
+    "cta": "Follow for more"}]                   # last card only, optional: the call to action. It takes the small
+                                                 # label's place for the last 2 seconds, so it needs no extra room
 Phrases are matched on spelling only (case and punctuation ignored); a line's phrase is searched from its card's
 start on. --client uses the client's saved graphics style kit (colours, font, card shape, line size; taste.py
 style-save) so every video looks the same; --accent sets the accent colour for this short only.
@@ -31,6 +33,7 @@ MIN_LINE_PX = 40        # smaller than this is hard to read on a phone
 BUTTONS = 960           # below this line the apps' buttons sit on the right: cards there are narrower (x 196-884)
 OLD_SOFT = "rgba(255,77,109,.12)"   # the soft accent of kits saved before it followed the accent
 LEAD = 0.35             # card moves in this early, so it has settled when the word lands
+CTA_SECONDS, CTA_MIN, CTA_CHARS = 2.0, 1.0, 26
 _n = lambda w: re.sub(r"[^a-z0-9$%']", "", str(w).lower())
 
 
@@ -63,6 +66,22 @@ def windows(words, spec):
     return out
 
 
+def cta_time(words, card, window):
+    """When the call to action comes in: the last 2 s, after the card's last line has landed, never under 1 s."""
+    a, b = window
+    lines = [time_of(words, on, a) + 0.35 for _, on in card.get("lines", [])]
+    return round(min(max([b - CTA_SECONDS, a + 1.0] + lines), b - CTA_MIN), 3)
+
+
+def cta_problem(words, spec):
+    for k, c in enumerate(spec, 1):
+        if c.get("cta") and (k < len(spec) or c["end"] != "end"):
+            return f'card {k}: "cta" belongs on the last card, and that card must have "end": "end"'
+        if len(c.get("cta") or "") > CTA_CHARS:
+            return f'the call to action is too long for its pill: {CTA_CHARS} characters at most, e.g. "Follow for more"'
+    return None
+
+
 def exit_seconds():
     m = re.search(r"EXIT=([\d.]+)", TEMPLATE.read_text())
     return float(m.group(1)) if m else 0.38
@@ -76,6 +95,8 @@ def events(words, spec):
         ev.append({"kind": "card_in", "t": round(max(0.0, a), 3), "card": k})
         for j, (_, on) in enumerate(c.get("lines", [])):
             ev.append({"kind": "line_in", "t": round(time_of(words, on, a) - 0.3, 3), "card": k, "line": j + 1})
+        if c.get("cta"):
+            ev.append({"kind": "line_in", "t": cta_time(words, c, (a, b)), "card": k, "line": "cta"})
         if b < end_of_short - 0.01:                    # a card that stays to the end never animates out
             ev.append({"kind": "card_out", "t": round(b - ex, 3), "card": k})
     return sorted(ev, key=lambda e: e["t"])
@@ -143,8 +164,11 @@ def text_html(text):
 def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
     """tops: one top edge per card (auto placement); without it every card sits at card_top."""
     W, cards, pops = [], [], []
+    accent = _rgb((theme or {}).get("--accent") or re.search(r"--accent\s*:\s*([^;]+);", TEMPLATE.read_text()).group(1))
+    ink = "#0B0B0F" if accent and contrast([255, 255, 255], accent) < 3 else "#FFFFFF"      # text on the accent pill
     for k, (c, (a, b)) in enumerate(zip(spec, windows(words, spec)), 1):
-        W.append(f"c{k}:[{a:.2f},{b:.2f}]")
+        stays = b + 5 if c.get("cta") else b                       # a call to action is still there on the last frame
+        W.append(f"c{k}:[{a:.2f},{stays:.2f}]")
         body = f'<div class="eyebrow" id="c{k}e"><span class="dot"></span>{html.escape(c["eyebrow"])}</div>'
         pops.append(f"pop($('c{k}e'),t,{a + 0.12:.2f});")          # the card builds: label, title, then each line
         if c.get("title"):
@@ -157,6 +181,10 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
                      f'opacity:0;line-height:1.1">{text_html(text)}</div></div>')
             pops.append(f"grow($('{pid}w'),t,{time_of(words, on, a) - 0.4:.2f});")
             pops.append(f"pop($('{pid}'),t,{time_of(words, on, a) - 0.3:.2f});")
+        if c.get("cta"):
+            at = cta_time(words, c, (a, b))
+            body += f'<div class="cta" id="c{k}cta" style="color:{ink}">{html.escape(c["cta"])}</div>'
+            pops += [f"leave($('c{k}e'),t,{at - 0.1:.2f});", f"pop($('c{k}cta'),t,{at:.2f});"]
         top = tops[k - 1] if tops else card_top
         own = f"--card-top:{top}px;" if tops else ""
         own += "--card-left:196px;--card-width:688px;" if narrow(top) else ""
@@ -184,6 +212,7 @@ def measure(pages, wins):
         pg = b.new_page(viewport={"width": 1080, "height": 1920})
         out = []
         for page in pages:
+            pg.goto("about:blank")              # a clean page: scripts of the one before would stay loaded
             pg.set_content(page)
             out.append([pg.evaluate("([id,t]) => { setTime(t); return document.getElementById(id).offsetHeight; }",
                                     [f"c{k}", y - exit_seconds() - 0.02]) for k, (_, y) in enumerate(wins, 1)])
@@ -218,11 +247,16 @@ def place(proj, words, spec, wins, line_px, theme):
                     else {"tops": [f[band] for f in fits], "line_px": px, "band": band}
         if all(f["lower"] is not None or f["top"] is not None for f in fits):
             return {"tops": [f["lower"] if f["lower"] is not None else f["top"] for f in fits], "line_px": px, "band": "mixed"}
+    try:
+        zoom = float(json.loads((proj / "manifest.json").read_text())["stages"]["reframe"]["zoom"])
+    except (OSError, KeyError, TypeError, ValueError):
+        zoom = 1.0
+    wider = f", or frame the shot wider (stages.reframe.zoom is {zoom:g}: bring it nearer 1.0), render --to zoom" if zoom > 1.01 else ""
     bad = [{"card": k + 1, "eyebrow": spec[k]["eyebrow"], "height": tall[-1][k]}
            for k, f in enumerate(fits) if f["lower"] is None and f["top"] is None]
     return {"error": "these cards would cover the head or the captions wherever they go", "cards": bad,
-            "fix": "give the card fewer or shorter lines (two short lines is best), or frame the shot wider "
-                   "(stages.reframe.zoom nearer 1.0), render --to zoom and run this again. Never place it over the head."}
+            "fix": "give the card fewer or shorter lines (two short lines is best; a call to action goes in the last "
+                   f"card's \"cta\", which takes no room){wider}, then run this again. Never place it over the head."}
 
 
 def main():
@@ -247,6 +281,8 @@ def main():
         build_html(words, spec, theme=theme)       # every phrase must be found before anything is measured
     except ValueError as e:
         print(json.dumps({"error": str(e)})); return 2
+    if cta_problem(words, spec):
+        print(json.dumps({"error": cta_problem(words, spec)})); return 2
     short = [{"card": k, "eyebrow": c["eyebrow"], "seconds": round(b - a_, 2)}
              for k, (c, (a_, b)) in enumerate(zip(spec, wins), 1) if b - a_ < MIN_ON_SCREEN]
     if short:

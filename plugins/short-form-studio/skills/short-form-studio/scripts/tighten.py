@@ -34,7 +34,7 @@ def audio_db(clip, dur):
     return 20 * np.log10(rms + 1e-9)
 
 
-def silences(db, min_len=0.08, under_voice=None):
+def silences(db, min_len=0.08, under_voice=None, level=None):
     """[(start, end)] seconds of pause, at least min_len long. "Pause" follows the recording's own noise floor:
     within 12 dB of its quietest 5% (but at least down to -45 dBFS in a dead-quiet room), and always 20 dB under
     the voice. A fixed level failed on YouTube podcast audio (Nov 17): compressed room tone and breaths sit at
@@ -42,7 +42,9 @@ def silences(db, min_len=0.08, under_voice=None):
     if not len(db):
         return []
     loud, floor = np.percentile(db, 95), np.percentile(db, 5)
-    if under_voice is not None:   # breaths: anything this far under the voice counts as a gap
+    if level is not None:         # measured elsewhere (snap_silence.quiet_level)
+        quiet = db < level
+    elif under_voice is not None:   # breaths: anything this far under the voice counts as a gap
         quiet = db < loud - under_voice
     else:
         quiet = db < min(loud - 20, max(floor + 12, -45))

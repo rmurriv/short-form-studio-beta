@@ -7,7 +7,7 @@ Looks at what was actually rendered, not at the settings:
   captions  each caption comes into focus as it arrives (10_WORK/captions_work/subs_text.ass)
   graphics  the page the render used blurs and eases every card in (opened in the graphics renderer)
   zooms     the zoom stage made at least one move (its saved render notes)
-  opening   something moves in the first 2 seconds
+  opening   something moves in the first 2 seconds, and the voice starts straight away (within 0.15 s)
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
 client made (a simple caption entrance, zooms off, no graphics) is reported as "off on purpose", never as a fault.
 """
@@ -82,6 +82,18 @@ def latest(folder, pattern):
     return fs[-1] if fs else None
 
 
+VOICE_BY = 0.15
+
+
+def voice_at(project, stages):
+    """Seconds before sound starts in the edited clip, before any music goes on. None = nothing to measure."""
+    sys.path.insert(0, str(HERE.parents[2] / "lib" / "_shared"))
+    from snap_silence import voice_start
+    base = project / "10_WORK" / "stages"
+    clip = latest(base / "cut", "*.mp4") if "cut" in stages else latest(base / "ingest", "*.mp4")
+    return voice_start(str(clip), 0.0) if clip else None
+
+
 def check(project, no_graphics=None, probe=page):
     m = json.loads((project / "manifest.json").read_text())["stages"]
     work, out, problems, firsts = project / "10_WORK", {}, [], []
@@ -146,6 +158,11 @@ def check(project, no_graphics=None, probe=page):
     out["first_movement_s"] = round(min(firsts), 2) if firsts else None
     if not firsts or min(firsts) > 2.0:
         problems.append("Nothing moves in the first 2 seconds.")
+    out["voice_starts_s"] = voice = voice_at(project, m)
+    if voice is not None and voice > VOICE_BY and not (m.get("cut") or {}).get("keep_lead"):
+        problems.append(f"The voice starts {voice:.2f} s in: dead air at the opening. Correct the first word's time in "
+                        "the words file, start the first cut there and render again (a planned silent opening: "
+                        "stages.cut.keep_lead = true).")
     return {"moves": not problems, **out, "problems": problems}
 
 

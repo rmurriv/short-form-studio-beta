@@ -243,7 +243,7 @@ For each pick (projects can run in parallel, up to 10 at once):
      `engine.py <clip project>`. The graphics render before the captions, so captions always sit on top. Keep
      cards off B-roll spans unless the storyboard says otherwise.
    - First `engine.py <clip project> --to zoom` and `speakers.py caption-height … --apply`, so the framing and the
-     caption height are final. Then build the page with `$SFS/motion/cards.py <clip project> <cards.json>`. It places
+     caption height are final. A call to action goes in the last card's `"cta"`, not in its lines. Then build the page with `$SFS/motion/cards.py <clip project> <cards.json>`. It places
      the cards itself, clear of the head (hair included), the captions and the apps' buttons: the lower third when it
      is free, else the band above the head (close-ups, selfies). It makes the lines a little smaller when that is
      enough; when nothing fits it stops and its `fix` says what to change. Don't pass `--card-top` to get past that.

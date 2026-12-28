@@ -22,6 +22,13 @@ mkdir -p "$SFS"
 "$PY" -m pip install -q --disable-pip-version-check numpy opencv-python Pillow scipy librosa soundfile matplotlib \
   requests httpx num2words wordfreq pyspellchecker yt-dlp faster-whisper playwright "av>=11,<19" || step "pip had a problem"
 
+# The plugin's own fonts, when this runs from a copy of the plugin (setup_check.py adds them otherwise).
+FONTS="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/../../caption-clips/fonts"
+if [ -f "$FONTS/Inter.ttf" ]; then
+  mkdir -p "$HOME/.local/share/fonts/short-form-studio"
+  cp "$FONTS/Inter.ttf" "$FONTS"/studio/*.ttf "$HOME/.local/share/fonts/short-form-studio/" && fc-cache -f >/dev/null 2>&1
+fi
+
 step "graphics renderer and speech-to-text model"
 # The renderer draws every card and its motion, so it gets three tries, and a failure says why.
 RLOG="$SFS/graphics-renderer.log"; : > "$RLOG"

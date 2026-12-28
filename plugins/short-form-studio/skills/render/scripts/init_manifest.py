@@ -191,8 +191,8 @@ def main():
     print()
     print("Next steps:")
     print(f"  1. Edit {cuts_path.name} — fill segments[] with hand-picked in/out times")
-    print(f"  2. (captions auto-generate from the cut's audio — locked spice style; "
-          f"set stages.captions.context for a Q&A guest-color hint)")
+    print(f"  2. Captions: make 10_WORK/words_cut.json, the preset and the director file first (SKILL.md, Part 1 step 3.6), "
+          f"then set them in stages.captions")
     print(f"  3. Set music path + output.name in manifest.json")
     _eng = Path(__file__).resolve().parents[1] / "engine.py"
     print(f"  4. Render:  python3 {_eng} {project}")

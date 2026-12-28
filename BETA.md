@@ -30,6 +30,8 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    one-sentence explanation.
 3. Run `SFS_NO_REMOTION=1 bash scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
    still blocked, add every host from step 2 that isn't allowed yet in one call, saying why in one sentence.
+   If the check says fonts are missing, run the command it gives; that is normal. Ignore Node and Remotion in its list:
+   the beta doesn't use them, whatever SKILL.md says about offering them.
    Both `graphics_browser` and `whisper_model` must be ok before you edit: the setup script prints the reason when
    one isn't. **`graphics_browser` must be ok before
    you build any graphics.** If it isn't, both playwright hosts above must be allowed, then run the setup again.
@@ -66,12 +68,14 @@ reads a script to camera (the usual beta video), these matter most:
   of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
   nothing fits, do what its `fix` says (usually two short lines per card); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
-- Don't use Remotion (the editor's optional extra graphics tool) in the beta: the cards need nothing installed.
+- Don't offer, install or use Remotion (the editor's optional extra graphics tool) in the beta.
+- Call to action: if they gave one, put it in the last card's `"cta"` (for example "Follow for more", 26 characters at
+  most). It takes the place of that card's small label for the last two seconds. Never make it an extra line.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
-  preset with `profile.py caption-args` and add `--size 116`). Up to 4 words at a time, plain white with a soft shadow,
+  preset with `profile.py caption-args` and add `--size 116`). Three words at a time (a fourth joins when it would be left alone), plain white with a soft shadow,
   clear of the chin: start at `--y 66`, run `engine.py <clip project> --to zoom`, then `speakers.py caption-height
-  <clip project> --apply`, which moves them down when the chin is lower. Look at a frame too. The editor keeps long
-  lines out from under the app buttons by itself. Mark two to four key phrases as `payoff`; they glide in slower.
+  <clip project> --apply`, which moves them down when the chin is lower. Look at a frame too. One height for the whole clip. The editor keeps long
+  lines out from under the app buttons by itself. Mark two to four key phrases as `payoff` (every word of each); they glide in slower.
 - Captions keep normal sentence case, commas, question marks and apostrophes by themselves. Check they did.
 - Gentle zooms are on by default: run `zoom_plan.py` before the render.
 - Run `motion_check.py` on the finished short. Never show a video that fails it.
@@ -82,7 +86,8 @@ reads a script to camera (the usual beta video), these matter most:
   asks and has a kit or approves the price of making one (section 7).
 - If the clip promises something it doesn't deliver (for example "three things" but the clip ends after two),
   say so and offer to cut that line **before** you render.
-- Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it.
+- Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it. The very first line is
+  the exception: the editor trims the opening so the voice starts straight away.
 - Show them a still of the plan (cards and caption lines) and wait for their OK **before** the full render, then
   send the finished video. Change anything they ask
   until they are happy.
