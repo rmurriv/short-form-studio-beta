@@ -53,15 +53,18 @@ Ask these one at a time, each with a "pick for me" option:
 
 Save the answers as their client profile (copy.audience, copy.goal, copy.cta and the accent colour) on top of the
 universal default profile. Save the accent where the cards read it:
-`profile.py save "<name>" --set 'graphics.style.theme.--accent=#RRGGBB'`, then pass `--client "<name>"` to `cards.py`.
+`profile.py save "<name>" --set 'graphics.style.theme.--accent=#RRGGBB' --set audio.voice_lufs=-14 --set sfx.enabled=false`
+(the last two are the beta's sound settings, see section 6), then pass `--client "<name>"` to every script that takes it.
 On later videos ask only "Same style as last time?"
 
 ## 6. Style rules for every beta video
 Apply `beta/general-rules.md` on top of the editor's universal default profile. For a phone clip where someone
 reads a script to camera (the usual beta video), these matter most:
 - Keep the speaker full screen the whole time. **Few graphics, but every one moves well**: two to four simple rounded
-  cards in the top third, each blurring into focus as it rises into place with easy ease, building line by line
-  on the spoken words. Build them with the editor's `cards.py`, so the engine renders them into the short. Never
+  cards, each blurring into focus as it rises into place with easy ease, building line by line
+  on the spoken words. Build them with the editor's `cards.py`, after the caption height is set: it places them clear
+  of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
+  nothing fits, do what its `fix` says (usually two short lines per card); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
   preset with `profile.py caption-args` and add `--size 116`). Up to 4 words at a time, plain white with a soft shadow,
@@ -71,7 +74,8 @@ reads a script to camera (the usual beta video), these matter most:
 - Captions keep normal sentence case, commas, question marks and apostrophes by themselves. Check they did.
 - Gentle zooms are on by default: run `zoom_plan.py` before the render.
 - Run `motion_check.py` on the finished short. Never show a video that fails it.
-- Final sound: set `stages.mix.voice_lufs` to -14 in the manifest before the render, and leave `limiter` out. The
+- Colour: leave the footage as it is (`stages.grade.filter` = `"null"`) unless the tester asks for a look.
+- Final sound: set `stages.mix.voice_lufs` to the profile's -14 in the manifest before the render, and leave `limiter` out. The
   editor measures and adjusts by itself; check that the finished file is about -14 LUFS with peaks under -1 dB.
 - Sounds on the graphics: skip them. They need a sound kit, and a new tester has none. Add them only if the tester
   asks and has a kit or approves the price of making one (section 7).

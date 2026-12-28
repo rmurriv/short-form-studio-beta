@@ -86,7 +86,7 @@ Engine pieces you will call (all bundled in this plugin):
 | Does it really move? (before showing any short) | `$SFS/scripts/motion_check.py <project>` |
 | Render engine | `$PLUGIN/skills/render/engine.py <project>` (`--to cut` = fast content draft, `--from <stage>` to force, `--bump` for a new version) |
 | Colour looks (LUTs) | `$SFS/scripts/luts.py list --profile <p>` and `$SFS/scripts/luts.py preview <video> --profile <p> --out <project>/10_WORK/looks.jpg --time <s>` — numbered sheet of the user's own frame in every suitable look |
-| Motion graphics | `$SFS/motion/template.html`, `$SFS/motion/render_frames.py preview\|draft\|final`, card page builder `$SFS/motion/cards.py` (cloud route), graphics sounds `$SFS/scripts/ui_sounds.py` (a sound on every graphic animation), worked example `$SFS/motion/example_when_clients_go_quiet.html` |
+| Motion graphics | `$SFS/motion/template.html`, `$SFS/motion/render_frames.py preview\|draft\|final`, card page builder `$SFS/motion/cards.py` (both routes; places the cards clear of the head, captions and app buttons by itself), graphics sounds `$SFS/scripts/ui_sounds.py` (when the profile has `sfx.enabled` and there is a sound kit), worked example `$SFS/motion/example_when_clients_go_quiet.html` |
 
 Deeper engine notes, if you need them: `$PLUGIN/skills/<render|caption-clips|horizontal-to-vertical|edit>/ENGINE_NOTES.md`.
 They were written for the original team; anything there about paid APIs (AssemblyAI, Groq, Gemini),
@@ -120,7 +120,7 @@ so call it every time — never mention it, never ask an extra question for it. 
 1. Say: "First I'll check this computer has everything it needs. This only reads — it changes nothing."
 2. Run `python3 "$SFS/scripts/setup_check.py"` (add `--drive` if they'll use a Google Drive link).
 3. If `"ready": true` → one line ("All set.") and move on. Then run `training.py start` and `training.py rules`,
-   silently (`start` fetches notes from the owner's cloud sessions, and does nothing for anyone who never connected
+   silently, unless the instructions you were started with keep training off (`start` fetches notes from the owner's cloud sessions, and does nothing for anyone who never connected
    them; if it lists `conflicts`, ask the owner which side to keep: `training.py keep <item> mac|cloud`). Any rule printed
    is the owner's — use it as the default and the recommended answer all session (the user's own answers still win).
 4. Otherwise, list what's missing in plain English (use each item's `what` + `why_it_matters`),
@@ -259,6 +259,7 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
     and ask them to pick a number. Then `"profile": "<p>", "lut": "<id>"`. Ask the strength as a follow-up:
     Full (recommended) `1.0` / Subtle `0.6` / Very subtle `0.35` → `"strength"`. Looks made for one log format are
     only offered for that footage; Rec.709 looks work on everything (log footage is converted first).
+  - The manifest starts on the house grade, so set this every time: None is the default answer.
   - House grade → leave the manifest default. Own LUT file → `"lut": "<abs path to .cube>"` (treated as a
     normal-video look; for log footage also set `"profile"`).
   - After the render, look at a frame: skin should look natural, not orange or grey. If a look is too strong, lower
@@ -342,7 +343,7 @@ For each chosen clip:
 9. Show the user: `open` the video. Ask: "Happy with this edit, or want changes?" (training log, `--stage final`;
    `--stage captions` for caption notes) Revisions: edit
    `cuts.json` / the preset / the director and re-run `engine.py` — only changed stages rebuild.
-   Use `--bump` so each approved revision becomes `v2`, `v3`…
+   Use `--bump` so each approved revision becomes `v2`, `v3`… (folder, and the `_V1` in the file name).
 
 Only when the user approves the edit, go to Part 2 for that clip.
 
@@ -364,11 +365,12 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    graphics --out <project>/10_WORK/references.jpg`, `open` it and ask "Use these again, or add new ones?". New
    screenshots or videos (files, or links) go in with `references.py add "<client>" <files…> --tags <what they're
    for> --note "<their words>"`, so they're there next time. After the video: `references.py use "<client>" <ids>
-   --video "<episode>"`. Then: placement (recommend lower
-   third — clear of face and captions), look (light / dark / brand colours, from the references),
+   --video "<episode>"`. Then: look (light / dark / brand colours, from the references),
    accent colour, density (every beat vs key beats; may drop a beat for readability), card copy
    (short UI labels vs the speaker's words), perspective and topic (whose screen is it? what's the
    content about?). If references conflict, don't ask again — let the style frames decide.
+   Don't ask where the cards go: `cards.py` finds the free space (lower third, else above the head) in the framed
+   picture. If it says nothing fits, do what its `fix` says; never place a card over the head.
    `cards.py` works on both routes: it sets `stages.mograph.html`, and `engine.py <clip project>` then builds the cards
    into the short under the captions. Prefer it; use `render_frames.py final` only for graphics on a finished video.
 4. **Style frames (Step 4):** copy `$SFS/motion/template.html` → `10_WORK/motion/anim.html`, set the

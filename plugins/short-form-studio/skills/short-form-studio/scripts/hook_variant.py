@@ -113,12 +113,7 @@ def cmd_make(a):
     remap = {"a_project": str(A), "a_words": str(A / "10_WORK" / "words_cut.json"),
              "a_broll": a_mf["stages"].get("broll", {}).get("clips", []),
              "a_sfx": [c for c in a_mf["stages"].get("sfx", {}).get("cues", []) if c.get("source") != "graphics"],
-             "a_cards": str(A / "10_WORK" / "motion" / "cards.json"),
-             "a_card_top": None}
-    page = A / "10_WORK" / "motion" / "anim.html"
-    if page.exists():
-        t = re.search(r"--card-top:\s*(\d+)px", page.read_text())
-        remap["a_card_top"] = int(t.group(1)) if t else None
+             "a_cards": str(A / "10_WORK" / "motion" / "cards.json")}      # B's cards are placed on B's own picture
     (B / "10_WORK").mkdir(exist_ok=True)
     (B / "10_WORK" / "hook_b.json").write_text(json.dumps(remap, indent=1))
     copied = None
@@ -170,8 +165,6 @@ def cmd_remap(a):
         spec_p.write_text(json.dumps(keep, indent=1))
         if keep:
             args = [sys.executable, str(CARDS), str(B), str(spec_p)]
-            if info.get("a_card_top"):
-                args += ["--card-top", str(info["a_card_top"])]
             if a.client:
                 args += ["--client", a.client]
             r = subprocess.run(args, capture_output=True, text=True)

@@ -10,7 +10,7 @@ Usage:
 """
 from __future__ import annotations
 
-import argparse, json, sys
+import argparse, json, subprocess, sys
 from pathlib import Path
 
 
@@ -36,6 +36,22 @@ def find_proxy(work_dir: Path) -> Path | None:
         p = work_dir / name
         if p.exists(): return p
     return None
+
+
+def is_vertical(video: Path | None) -> bool:
+    """True for a clip already filmed (or exported) upright, rotation flag included."""
+    if not video:
+        return False
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height:stream_side_data=rotation", "-of", "json", str(video)],
+                           capture_output=True, text=True, timeout=60)
+        s = json.loads(r.stdout)["streams"][0]
+        w, h = int(s["width"]), int(s["height"])
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired):
+        return False
+    turned = any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in s.get("side_data_list", []))
+    return (h / w if turned else w / h) <= 0.6
 
 
 def relpath(p: Path, base: Path) -> str:
@@ -116,6 +132,8 @@ def main():
     single_cam = a.pipeline in ("listicle", "single", "branded-single", "opus")
     if single_cam:
         reframe_cfg  = {"preset": preset, "zoom": 1.4, "eye_y": 0.30, "res": "1080"}
+        if is_vertical(master):      # already 9:16: cropping in would push the head up into the cards' space
+            reframe_cfg["zoom"] = 1.0
         captions_cfg = {"preset": SPEAKER_SPICE58, "no_layout": True}  # static y≈58 (tank-top/mic line); see edit/SKILL.md locked recipe
         leadfix_cfg  = {"head_trim": 0.0}   # cut starts on the word; bump ~0.08 only if a lead beat
     else:  # qa / multicam

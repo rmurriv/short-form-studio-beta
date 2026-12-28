@@ -241,17 +241,19 @@ For each pick (projects can run in parallel, up to 10 at once):
      (`render_frames.py preview --html 10_WORK/motion/anim.html --video <that file> --times …`).
    - When approved, set `stages.mograph.html` to the absolute path of `10_WORK/motion/anim.html` and run
      `engine.py <clip project>`. The graphics render before the captions, so captions always sit on top. Keep
-     cards out of the caption band (the template's lower third at 1225 px is clear of captions at 56%) and off
-     faces and B-roll spans unless the storyboard says otherwise.
-   - Before building cards, `speakers.py safe-zone <clip project> --card-height <px>` says where cards fit clear of
-     every face in this short: the lower third (default), the top band (close-ups where the chin is low: car or
-     selfie vlogs), or nowhere — then make the cards smaller. Set the template's `--card-top` to its `card_top`.
-   - Build the page with `$SFS/motion/cards.py <clip project> <cards.json> --card-top <card_top>`: one entry per
+     cards off B-roll spans unless the storyboard says otherwise.
+   - First `engine.py <clip project> --to zoom` and `speakers.py caption-height … --apply`, so the framing and the
+     caption height are final. Then build the page with `$SFS/motion/cards.py <clip project> <cards.json>`. It places
+     the cards itself, clear of the head (hair included), the captions and the apps' buttons: the lower third when it
+     is free, else the band above the head (close-ups, selfies). It makes the lines a little smaller when that is
+     enough; when nothing fits it stops and its `fix` says what to change. Don't pass `--card-top` to get past that.
+     `--accent "#RRGGBB"` sets the accent when the client has no saved one. One entry per
      card (start/end phrase from the storyboard, eyebrow, title, lines that pop on their words). It times every card
      on `words_cut.json`, refuses any card under 3 s on screen, writes `10_WORK/motion/anim.html` and sets
      `stages.mograph.html`. Hand-edit the page afterwards only for looks the card list can't express.
-   - **Graphics sounds, on every short with graphics (owner's rule, Nov 17):** every animation gets a sound: the box
-     in, each line in, the box out. "The sounds sell the motion graphic." After cards.py,
+   - **Graphics sounds, when the profile has `sfx.enabled` and there is a sound kit** (with neither a kit nor a yes to
+     making one, leave them out and say so in one line; never hold up a short for it): every animation gets a sound: the box
+     in, each line in, the box out (only the entrances when the profile says `entrances-only`). "The sounds sell the motion graphic." After cards.py,
      `ui_sounds.py place <clip project> --client "<client>"` puts one cue per animation into `stages.sfx.cues`
      (subtle: about 10 dB under the voice) from the client's graphics sound kit. If it reports an overlap with a
      storyboard sound effect on the same moment, keep one. No kit yet → it says so: make one (below).
@@ -267,8 +269,8 @@ For each pick (projects can run in parallel, up to 10 at once):
      card_in|line_in|card_out --prompt "<prompt>" --credits 0.25` (it levels each sound and measures where it
      starts). Let the user audition the kit before using it.
    - After the render, `speakers.py check-graphics <clip project>`: it compares the graphics layer with every face
-     in the short (2 checks a second) and lists any moment a graphic covers a face (exit code 1). Move that card
-     (its CSS `top`) or shorten its window and render again. Do this on every short, two people or one.
+     in the short (2 checks a second) and lists any moment a graphic covers a face or the hair (exit code 1). Run
+     `cards.py` again (the framing changed since), or shorten that card's window, and render again. Do this on every short, two people or one.
    - The transparent graphics-only layer is written to `10_WORK/motion/MOGRAPH_alpha.mov`: copy it into the
      delivery folder next to the short for finishing in Resolve or Premiere.
 
@@ -281,7 +283,7 @@ speakers, posting. `profile.py save "<client>" --set … ` prints which fields c
 ("Saved your style: next time it's one question.").
 Also save the approved graphics look as the client's **style kit**: `taste.py style-save "<client>"
 <clip>/10_WORK/motion/anim.html --sounds-kit <kit>`. From then on build cards with `cards.py … --client "<client>"`,
-and they come out in the same colours, font, card shape and line size (position still comes from safe-zone).
+and they come out in the same colours, font, card shape and line size (the position is still found for each short).
 `taste.py show "<client>"` is the plain-English summary of everything this client has decided.
 
 ## C6. After approval: count it, then offer the extras

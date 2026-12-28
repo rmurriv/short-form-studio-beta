@@ -9,7 +9,7 @@ Usage:
 """
 from __future__ import annotations
 
-import argparse, hashlib, importlib.util, json, shutil, subprocess, sys, time
+import argparse, hashlib, importlib.util, json, re, shutil, subprocess, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -352,6 +352,9 @@ def main():
         deliver_dir = deliver_root
     else:
         deliver_dir = next_version_dir(deliver_root, a.bump)
+    v = re.fullmatch(r"v(\d+)", deliver_dir.name)
+    if v:                                     # v2/…_V1.mp4 would look like the old version
+        out_name = re.sub(r"_V\d+(\.\w+)$", rf"_V{v.group(1)}\1", out_name)
     deliver_path = deliver_dir / out_name
     shutil.copy2(prior_outputs[last_stage_name], deliver_path)
     print(f"[render] DELIVER → {deliver_path}")

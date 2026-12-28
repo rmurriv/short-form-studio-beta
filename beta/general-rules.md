@@ -5,7 +5,7 @@ universal default profile. A tester's own request always wins over a rule here.
 
 ## Script-read phone videos (the usual beta video)
 - Keep the speaker full screen the whole time and put graphics over the top. Few graphics
-  (simple cards in the top third), but every one moves well: still cards that only fade in feel static and AI-made.
+  (simple cards, clear of the head and the captions), but every one moves well: still cards that only fade in feel static and AI-made.
 - Never clip a line's last word. Leave about 0.3 s after each line and about 0.12 s before it, so the cuts
   don't feel rushed.
 - Captions appear word by word as spoken, up to 4 words at a time, each word blurring into focus as it rises into

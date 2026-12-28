@@ -49,7 +49,7 @@ WORDS = {"broll": "B-roll", "graphics": "motion graphics", "captions": "captions
          "sfx": "sound effects", "ending": "the ending", "framing": "framing", "picks": "clip picks",
          "label": "labels", "other": "other"}
 THEME_VARS = ("--font", "--card-bg", "--card-radius", "--card-border", "--card-shadow", "--ink", "--muted",
-              "--accent", "--accent-soft", "--good", "--good-soft", "--card-top")
+              "--accent", "--accent-soft", "--label", "--good", "--good-soft", "--card-top")
 
 
 def path(client) -> Path:
