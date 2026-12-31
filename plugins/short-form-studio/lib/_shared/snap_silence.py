@@ -88,6 +88,49 @@ def voice_start(src, t_in, t_out=None, look=6.0, win=0.01):
     return None
 
 
+KEEP_AFTER, KEEP_BEFORE = 0.12, 0.08   # sound always kept after a word and before the next one
+LINE_AFTER, LINE_BEFORE = 0.30, 0.12   # at a join between two lines: a little more, so the cuts don't feel rushed
+
+
+def pieces(src, t_in, t_out, max_pause, words=(), win=0.01, head=True, tail=True):
+    """[(in, out)] that keep [t_in, t_out] of src but shorten every pause inside it to about max_pause, measured on the
+    sound (a transcript often hides a pause inside a word), and trim longer quiet at its two ends to LINE_BEFORE and
+    LINE_AFTER (head / tail False = leave that end). Left alone: a pause that would lose under 0.1 s, a stretch that holds a whole transcribed word (it may be spoken softly), and everything in a recording where the
+    voice can't be told from the room; in a noisy room nothing is cut without words to check against."""
+    lo = max(0.0, t_in - 10)
+    y = _read_window(src, lo, t_out - lo + 10)
+    if y is None or len(y) < 1600:
+        return [(t_in, t_out)]
+    db = loudness(y)
+    q = quiet_level(db)
+    if q is None:
+        return [(t_in, t_out)]
+    noisy = np.percentile(db, 95) - q[1] < 32
+    if noisy and not words:
+        return [(t_in, t_out)]
+    level = q[1] + 0.35 * (np.percentile(db, 95) - q[1]) if noisy else q[0]      # lower than for timing: be careful
+    after, before = max(max_pause / 2, KEEP_AFTER), max(max_pause / 2, KEEP_BEFORE)
+    worth = 0.15 if noisy else 0.1      # a smaller saving isn't worth a visible jump (often just the stop in "can't buy")
+    out, start, i = [], t_in, 0
+    while i < len(db):
+        j = i
+        while j < len(db) and db[j] < level:
+            j += 1
+        a, b = lo + i * win, lo + j * win
+        if j > i and b > t_in and a < t_out and not any(w["start"] >= a - 0.02 and w["end"] <= b + 0.02 for w in words):
+            if a <= t_in + 0.02 and b < t_out - 0.15:                  # quiet before the first word
+                if head and b - t_in > LINE_BEFORE + 0.06:
+                    start = b - LINE_BEFORE
+            elif b >= t_out - 0.02 and a > t_in + 0.15:                # quiet after the last word
+                if tail and t_out - a > LINE_AFTER + 0.06:
+                    t_out = round(a + LINE_AFTER, 3)
+            elif b - a > after + before + worth and a > t_in + 0.15 and b < t_out - 0.15:
+                out.append((round(start, 3), round(a + after, 3)))
+                start = b - before
+        i = max(j, i + 1)
+    return out + [(round(start, 3), t_out)]
+
+
 OPEN_LEAD, OPEN_MAX = 0.05, 0.10   # a short opens this long before the voice; more than OPEN_MAX is trimmed
 
 

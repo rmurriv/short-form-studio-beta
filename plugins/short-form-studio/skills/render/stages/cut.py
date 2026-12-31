@@ -59,7 +59,9 @@ try:
 except Exception:
     _snap = None
 
-VERSION = "1.5.0"  # 1.5.0: the opening is trimmed to the voice (transcripts often time the first word too
+VERSION = "1.6.0"  # 1.6.0: "max_pause" shortens the pauses inside every segment, measured on the sound; "words"
+                   #        (the source transcript) protects softly spoken words.
+                   # 1.5.0: the opening is trimmed to the voice (transcripts often time the first word too
                    #        early, which left dead air before it); "keep_lead": true keeps a planned silent opening.
                    # 1.4.1: frame rate read correctly from camera .mov files with timecode tracks.
                    # 1.4.0: parallel segment encodes, no re-encode for 1 segment, fast frame count,
@@ -93,6 +95,13 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     do_snap = config.get("snap_silence", True) and _snap is not None
     seg_cmds = []   # Short-Form Studio speed patch: segment encodes run in parallel below
     src_spans = []  # Short-Form Studio: snapped SOURCE in/out per segment (lets one transcript be reused)
+    max_pause = float(config.get("max_pause") or 0)
+    words = []
+    if max_pause and config.get("words"):
+        wp = resolve_path(config["words"], project)
+        words = json.loads(wp.read_text())["words"] if wp.is_file() else []
+    shortened = 0
+    todo = []
     for i, s in enumerate(segments):
         in_t = float(s["in"]); out_t = float(s["out"])
         # Per-segment source override: a segment may name its OWN source_video/source_audio
@@ -117,6 +126,12 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             lead = _snap.voice_start(str(seg_a), in_t, out_t)
             if lead is not None and lead > _snap.OPEN_MAX and out_t - in_t - lead > 0.3:
                 in_t += lead - _snap.OPEN_LEAD
+        own = s.get("source_audio") or s.get("source_video")      # its words aren't in this transcript
+        parts = _snap.pieces(str(seg_a), in_t, out_t, max_pause, [] if own else words, head=i > 0,
+                             tail=i < len(segments) - 1) if max_pause and _snap else [(in_t, out_t)]
+        shortened += len(parts) - 1
+        todo += [(seg_v, seg_a, a, b) for a, b in parts]
+    for i, (seg_v, seg_a, in_t, out_t) in enumerate(todo):
         dur = round(out_t - in_t, 3)
         # Fade IN at the seam + (post-snap) fade OUT in the trailing silence — kills clicks/pops at joins.
         # The fade-out is safe ONLY because the cut now lands in silence; a blind fade-out on a mid-word
@@ -169,6 +184,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         "fps": fps,
         "total_duration_s": round(sum(durs), 3),
         "segments": boundaries,
+        "pauses_shortened": shortened,
         "segments_dir": str(seg_dir),
         "segment_files": [str(f) for f in seg_files],
     }}

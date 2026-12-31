@@ -277,6 +277,10 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
 - Music: None → `"music": ""`; own track → its absolute path in `stages.mix.music` (it is levelled under the voice at -30 LUFS).
 - Pacing: quick and punchy (owner's pick) → in `cuts.json`, start a new segment wherever two words are more than
   0.25 s apart, inside sentences too (the cut stage snaps each edge into the silence and keeps a little of it).
+  The cut stage then finds the pauses the transcript hides inside words, by the sound, and shortens them, and trims
+  long quiet where two lines join (to 0.3 s after a line and 0.12 s before the next):
+  `stages.cut.max_pause` = the profile's `pacing.max_pause` (0.15 is set already; natural 0.3; 0 leaves every pause), and
+  `stages.cut.words` = the source words file, so a softly spoken word is never cut.
   Natural → split only between sentences, at pauses over ~0.4 s. Cloud route: `tighten.py` (see cloud_route.md).
 
 > **Cloud route:** do steps 1–3 the cloud way, from `references/cloud_route.md` (C1 transcript, C2 picks with

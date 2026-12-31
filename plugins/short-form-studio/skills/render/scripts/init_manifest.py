@@ -163,6 +163,8 @@ def main():
         },
         "output": {"name": f"{title}_{__import__('datetime').date.today():%Y%m%d}_V1.mp4", "dir": "20_DELIVER"},
     }
+    if single_cam:       # pauses inside a segment are shortened by the sound; 0.3 for natural pacing, 0 = leave them
+        manifest["stages"]["cut"].update(max_pause=0.15, words="10_WORK/source_words.json")
     if a.pipeline == "opus":
         # Short-Form Studio v2 cloud route: OpusClip already cut + reframed the clip (scripts/fetch_clip.py
         # put it in 00_SOURCE/ with clip.json). No cut list, no reframe; captions burn last.
