@@ -26,6 +26,8 @@ mlx-whisper; platform_system == "Darwin" and platform_machine == "arm64"
 
 # Motion graphics renderer (then: python -m playwright install chromium)
 playwright
+# Editorial Light: cut the speaker out so text can sit behind the head (motion/matte.py; model downloads once)
+onnxruntime
 
 # Legacy direct-model helper SDKs (anthropic/openai) are intentionally excluded.
 # Normal editorial and caption decisions use the active agent, without another model client.

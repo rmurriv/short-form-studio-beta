@@ -13,7 +13,11 @@
   third-party colour looks, renamed for this plugin, and remain the property of their creators. They are
   bundled at the plugin owner's direction;
   the owner is responsible for holding redistribution rights for them. Do not re-share them separately.
-  The two technical conversions in `assets/luts/technical/` (Apple Log and S-Log3 to Rec.709) are made by
-  this project from Apple's and Sony's published curves (`make_technical_luts.py`).
+  The four technical conversions in `assets/luts/technical/` (Apple Log, S-Log3, HLG and PQ to Rec.709) are made by
+  this project from published curves: Apple's, Sony's and ITU-R BT.2100 (`make_technical_luts.py`).
+- **Remotion** (optional, not included): a separate tool by another company, downloaded from remotion.dev only when the user
+  says yes. It has its own licence: free for people and companies of up to 3, paid for larger companies
+  (remotion.dev/license). Each user is responsible for checking that they may use it and for following its terms.
+  Short-Form Studio is not affiliated with or endorsed by Remotion and accepts no responsibility for it or its use.
 - **Face detection model**: OpenCV YuNet (Apache 2.0).
 - Helvetica Neue is NOT included. It is used only if the user's Mac already has it.

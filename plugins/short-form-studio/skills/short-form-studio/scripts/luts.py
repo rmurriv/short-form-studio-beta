@@ -12,7 +12,7 @@ import argparse, json, subprocess, sys, tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib" / "_shared"))
-import luts  # noqa: E402
+import hdr, luts  # noqa: E402
 
 
 def cmd_list(a):
@@ -29,7 +29,7 @@ def cmd_preview(a):
     tmp = Path(tempfile.mkdtemp(prefix="sfs_luts_"))
     frame = tmp / "frame.png"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.time), "-i", a.video, "-frames:v", "1",
-                    "-vf", "scale=360:-2", str(frame)], check=True)
+                    "-vf", ",".join(x for x in (hdr.vf(a.video), "scale=360:-2") if x), str(frame)], check=True)
     tiles = [(f"0  {'Original' if prof == 'rec709' else 'Converted, no look'}", luts.filter_chain(prof, None))]
     for lid in looks:
         e = luts.find(lid)

@@ -20,7 +20,7 @@ mkdir -p "$SFS"
 [ -x "$PY" ] || python3 -m venv "$SFS/venv"
 # Same list as the plugin's requirements.txt (tests/test_cloud_setup.py keeps them equal).
 "$PY" -m pip install -q --disable-pip-version-check numpy opencv-python Pillow scipy librosa soundfile matplotlib \
-  requests httpx num2words wordfreq pyspellchecker yt-dlp faster-whisper playwright "av>=11,<19" || step "pip had a problem"
+  requests httpx num2words wordfreq pyspellchecker yt-dlp faster-whisper playwright onnxruntime "av>=11,<19" || step "pip had a problem"
 
 # The plugin's own fonts, when this runs from a copy of the plugin (setup_check.py adds them otherwise).
 FONTS="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/../../caption-clips/fonts"

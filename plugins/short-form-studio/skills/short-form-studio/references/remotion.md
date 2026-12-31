@@ -4,9 +4,9 @@ For beats that need more than a card of text: an app or phone screen, a switch o
 process, a map, 3D. Simple label-and-lines cards stay with `motion/cards.py`: faster, nothing to install. One short can use
 both, as long as they are never on screen together.
 
-**It is installed with the other tools at set-up** (SKILL.md Step 0), together with Remotion's own Claude skills. If it is
-missing, tell the user: "Remotion is a separate free tool (about 240 MB). It's free for people and companies of up to 3;
-larger companies need their own licence from remotion.dev." Install only after a yes.
+**It is offered at set-up as its own question** (SKILL.md Step 0), together with Remotion's own Claude skills. If it is
+missing, say the **Remotion notice** from SKILL.md Step 0 in full (separate company, free for up to 3 people, their own
+responsibility) and install only after a yes to it.
 
 1. `remotion.py setup` (once per computer; needs Node 18+; does nothing to skills that are already there).
 2. The framing and caption height must be final: `engine.py <project> --to zoom`, `speakers.py caption-height --apply`.

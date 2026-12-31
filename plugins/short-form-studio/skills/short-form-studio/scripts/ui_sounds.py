@@ -6,7 +6,7 @@
   ui_sounds.py list  <kit>
   ui_sounds.py sets  <kit>                       # the kit's sound sets and how many of each kind they hold
   ui_sounds.py default <kit> <set>               # the set used when place gets no --set
-  ui_sounds.py place <clip project> --client "<client>" [--set tech] [--gain-db -4]
+  ui_sounds.py place <clip project> --client "<client>" [--set tech] [--when entrances-only] [--gain-db -14]
   ui_sounds.py clear <clip project>
 
 Owner's rule (Nov 17, 2026): every time a graphic animates, a sound plays: the box pops up (sound), each line
@@ -17,6 +17,10 @@ index.json. Each sound's onset (where it starts being heard) is measured when it
 exactly on the animation, not on the file's leading silence.
 Which kit: the client's own kit. While the build is being tested (SHARED_KIT_DURING_BUILD) a client without a kit
 uses the owner's shared kit "_shared"; at release this becomes one kit per client (owner, Nov 17).
+
+Which animations: the client's profile decides (sfx.when, default + kit). "entrances-only" = one sound as each box
+comes in, none for its lines or for leaving; "every-animation" = all three. sfx.gain_db sets how loud. --when and
+--gain-db override both for one short.
 
 place reads 10_WORK/motion/events.json (written by motion/cards.py) and adds one cue per animation to
 stages.sfx.cues, tagged "source": "graphics", replacing any earlier graphics cues and keeping the other sound
@@ -198,6 +202,26 @@ def _manifest(proj):
     return mp, json.loads(mp.read_text())
 
 
+def sound_settings(client):
+    """(when, gain_db) from the client's profile: universal default + kit."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("sfs_profile", Path(__file__).resolve().parent / "profile.py")
+    prof = importlib.util.module_from_spec(sp); sp.loader.exec_module(prof)
+    x = (prof.effective(client) or prof.defaults()).get("sfx") or {}
+    return x.get("when") or "every-animation", float(x.get("gain_db", DEFAULT_GAIN_DB))
+
+
+def which(events, when):
+    """The animations that get a sound. Big words with no box (Editorial Light) come in with their first line."""
+    if when != "entrances-only":
+        return events
+    boxed, out = {e.get("card") for e in events if e["kind"] == "card_in"}, []
+    for e in sorted(events, key=lambda e: e["t"]):
+        if e["kind"] == "card_in" or e["kind"] == "line_in" and e.get("card") not in boxed:
+            boxed.add(e.get("card")); out.append(e)
+    return out
+
+
 def cmd_place(a):
     proj = a.project.resolve()
     ev = proj / "10_WORK" / "motion" / "events.json"
@@ -208,7 +232,9 @@ def cmd_place(a):
         print(json.dumps({"error": f"no graphics sound kit for {a.client!r} yet: make one (ui_sounds.py add)"}))
         return 2
     set_name, sounds = pick_set(idx, a.set)
-    cues, notes = plan(json.loads(ev.read_text())["events"], sounds, a.gain_db)
+    when, gain = sound_settings(a.client)
+    when, gain = a.when or when, gain if a.gain_db is None else a.gain_db
+    cues, notes = plan(which(json.loads(ev.read_text())["events"], when), sounds, gain)
     mp, m = _manifest(proj)
     sfx = m.setdefault("stages", {}).setdefault("sfx", {})
     others = [c for c in sfx.get("cues", []) if c.get("source") != "graphics"]
@@ -219,7 +245,7 @@ def cmd_place(a):
                          f"sound at {near[0]['t']:.2f} s: keep one (sfx_plan.py to change the others)")
     sfx["cues"] = sorted(others + cues, key=lambda c: c["t"])
     mp.write_text(json.dumps(m, indent=2))
-    print(json.dumps({"kit": kit, "set": set_name, "graphics_cues": len(cues), "notes": notes,
+    print(json.dumps({"kit": kit, "set": set_name, "when": when, "gain_db": gain, "graphics_cues": len(cues), "notes": notes,
                       "cues": [[c["kind"], c["t"]] for c in cues]}))
 
 
@@ -254,7 +280,8 @@ def main():
     p = sub.add_parser("default"); p.add_argument("kit"); p.add_argument("set")
     p = sub.add_parser("list"); p.add_argument("kit")
     p = sub.add_parser("place"); p.add_argument("project", type=Path); p.add_argument("--client", required=True)
-    p.add_argument("--gain-db", type=float, default=DEFAULT_GAIN_DB)
+    p.add_argument("--gain-db", type=float, help="default: the profile's sfx.gain_db")
+    p.add_argument("--when", choices=["every-animation", "entrances-only"], help="default: the profile's sfx.when")
     p.add_argument("--set", help="which sound set (default: the kit's default set)")
     p = sub.add_parser("clear"); p.add_argument("project", type=Path)
     a = ap.parse_args()

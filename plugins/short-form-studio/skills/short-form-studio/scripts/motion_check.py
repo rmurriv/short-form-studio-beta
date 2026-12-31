@@ -8,6 +8,7 @@ Looks at what was actually rendered, not at the settings:
   graphics  the page the render used blurs and eases every card in (opened in the graphics renderer)
   zooms     the zoom stage made at least one move (its saved render notes)
   ending    the graphics cover every frame, so the last card doesn't blink off at the end
+  black     the first and last frames are picture, not black
   sound     the finished file's sound has no gap and is as long as the picture
   opening   something moves in the first 2 seconds, and the voice starts straight away (within 0.15 s)
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
@@ -17,6 +18,7 @@ import argparse, json, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 
 
 def seconds(v):
@@ -38,7 +40,7 @@ def captions(text):
 # Runs in the page: for each card, how many of the frames just after it starts are part-way through a move
 # (blurred and not yet solid), and whether it moved.
 PROBE = """(end) => {
-  const seen = {}, els = [...document.querySelectorAll('[id]')].filter(e => !['bg','cap','fx'].includes(e.id) && !e.classList.contains('grow'));
+  const seen = {}, els = [...document.querySelectorAll('[id]')].filter(e => !['bg','cap','fx'].includes(e.id) && !e.closest('defs') && !e.classList.contains('grow'));
   for (let t = 0; t < end; t += 1/30) {
     setTime(t);
     for (const e of els) {
@@ -54,7 +56,22 @@ PROBE = """(end) => {
 }"""
 
 
-def page(html, end):
+# Whole-frame pages (Editorial Light) draw their own captions and move the speaker themselves, so the page is asked
+# directly: does each caption come into focus, and does each graphic pass through several positions as it arrives?
+WHOLE_FRAME = """(end) => {
+  const caps = GROUPS.filter(g => !g.hide).map(g => { let moves = false;
+    for (let t = g.a; t < Math.min(g.b, g.a + .8); t += 1/30) { setTime(t);
+      moves = moves || [...document.querySelectorAll('#cap .w')].some(w => +w.style.opacity > .01 && w.style.filter.includes('url')); }
+    return {start: g.a, moves}; });
+  const graphics = beats.map((b, i) => { const spots = new Set(), roots = [b.el, b.el2, ...(b.extra || [])].filter(Boolean);
+    for (let t = b.a; t < Math.min(b.b, b.a + .8); t += 1/30) { setTime(t);
+      spots.add(roots.flatMap(r => [r, ...r.querySelectorAll('*')]).map(e => e.style.transform).join('|')); }
+    return {id: `${b.kind} ${i + 1}`, start: b.a, spots: spots.size}; });
+  return {captions: DATA.caption_on ? caps : [], graphics};
+}"""
+
+
+def page(html, end, script=PROBE):
     from playwright.sync_api import sync_playwright
     sys.path.insert(0, str(HERE))
     import browser
@@ -62,7 +79,7 @@ def page(html, end):
         b = browser.launch(p, args=["--allow-file-access-from-files"])
         pg = b.new_page(viewport={"width": 1080, "height": 1920})
         pg.goto(Path(html).resolve().as_uri())
-        out = pg.evaluate(PROBE, end)
+        out = pg.evaluate(script, end)
         b.close()
     return out
 
@@ -128,8 +145,72 @@ def voice_at(project, stages):
     return voice_start(str(clip), 0.0) if clip else None
 
 
+def black(project, problems):
+    """No black frame at either end of the delivered short. None = not delivered yet."""
+    from footage_check import black_ends, probe
+    f = latest(project / "10_WORK" / "stages" / "leadfix", "*.mp4")
+    if not f:
+        return None
+    lead, tail = black_ends(f, probe(f)[0])
+    if lead or tail:
+        problems.append(f"The short {'starts' if lead else 'ends'} on black ({lead or tail:g} s): move the "
+                        f"{'first' if lead else 'last'} cut off it (footage_check.py scan shows where the picture is) and render again.")
+    return {"start_s": lead, "end_s": tail}
+
+
+def opening(project, m, out, problems, firsts):
+    """Something moves in the first 2 seconds and the voice starts straight away."""
+    out["black"] = black(project, problems)
+    out["first_movement_s"] = round(min(firsts), 2) if firsts else None
+    if not firsts or min(firsts) > 2.0:
+        problems.append("Nothing moves in the first 2 seconds.")
+    done = latest(project / "10_WORK" / "stages" / "leadfix", "*.mp4")
+    if done:
+        out["sound"] = snd = sound_timing(done)
+        if snd["gaps_at_s"]:
+            problems.append(f"The sound has a gap at {snd['gaps_at_s'][0]} s and plays late after it: render again with "
+                            "engine.py --from mix. If it comes back, do not deliver the short: report it.")
+        elif snd["picture_s"] and abs(snd["sound_s"] - snd["picture_s"]) > 0.12:
+            problems.append(f"The sound lasts {snd['sound_s']} s and the picture {snd['picture_s']} s: render again with "
+                            "engine.py --from cut.")
+    out["voice_starts_s"] = voice = voice_at(project, m)
+    if voice is not None and voice > VOICE_BY and not (m.get("cut") or {}).get("keep_lead"):
+        problems.append(f"The voice starts {voice:.2f} s in: dead air at the opening. Correct the first word's time in "
+                        "the words file, start the first cut there and render again (a planned silent opening: "
+                        "stages.cut.keep_lead = true).")
+
+
+def whole_frame(project, m, no_graphics, probe):
+    """The Editorial Light preset: one page draws captions and graphics. Returns (report, problems, first moves)."""
+    out, problems = {"zooms": {"off_on_purpose": "this preset moves the speaker itself"}}, []
+    html = m["editorial"].get("html")
+    if not html:
+        if no_graphics:
+            return {**out, "graphics": {"off_on_purpose": no_graphics}}, [], []
+        return out, ["The Editorial Light page is not built yet, so this is a clean edit without captions: build it "
+                     "with motion/editorial_light.py (references/preset_editorial_light.md) and render again."], []
+    seen = probe(Path(html) if Path(html).is_absolute() else project / html, 0, WHOLE_FRAME)
+    caps, gfx = seen["captions"], seen["graphics"]
+    still = [g["id"] for g in gfx if g["spots"] < 4]
+    out["captions"] = {"captions": len(caps), "come_into_focus": sum(c["moves"] for c in caps)}
+    out["graphics"] = {"pieces": len(gfx), "static": still}
+    if not caps or not all(c["moves"] for c in caps):
+        problems.append("Some captions are missing or static: rebuild the page with motion/editorial_light.py. Never add "
+                        "the captions stage to this preset.")
+    if not gfx:
+        problems.append("The page shows no graphics.")
+    if still:
+        problems.append(f"These graphics do not move in: {', '.join(still)}. Rebuild the page with motion/editorial_light.py.")
+    return out, problems, [x["start"] for x in caps + gfx]
+
+
 def check(project, no_graphics=None, probe=page):
     m = json.loads((project / "manifest.json").read_text())["stages"]
+    if "editorial" in m:
+        out, problems, firsts = whole_frame(project, m, no_graphics, probe)
+        if m["editorial"].get("html"):
+            opening(project, m, out, problems, firsts)
+        return {"moves": not problems, **out, "problems": problems}
     work, out, problems, firsts = project / "10_WORK", {}, [], []
 
     ass = next((f for f in (work / "captions_work" / "subs_text.ass", latest(work, "**/subs_text.ass")) if f and f.exists()), None)
@@ -192,23 +273,7 @@ def check(project, no_graphics=None, probe=page):
         problems.append("No zooms: run zoom_plan.py, then render again.")
     firsts += [mv["start"] for mv in moves]
 
-    out["first_movement_s"] = round(min(firsts), 2) if firsts else None
-    if not firsts or min(firsts) > 2.0:
-        problems.append("Nothing moves in the first 2 seconds.")
-    done = latest(project / "10_WORK" / "stages" / "leadfix", "*.mp4")
-    if done:
-        out["sound"] = snd = sound_timing(done)
-        if snd["gaps_at_s"]:
-            problems.append(f"The sound has a gap at {snd['gaps_at_s'][0]} s and plays late after it: render again with "
-                            "engine.py --from mix. If it comes back, do not deliver the short: report it.")
-        elif snd["picture_s"] and abs(snd["sound_s"] - snd["picture_s"]) > 0.12:
-            problems.append(f"The sound lasts {snd['sound_s']} s and the picture {snd['picture_s']} s: render again with "
-                            "engine.py --from cut.")
-    out["voice_starts_s"] = voice = voice_at(project, m)
-    if voice is not None and voice > VOICE_BY and not (m.get("cut") or {}).get("keep_lead"):
-        problems.append(f"The voice starts {voice:.2f} s in: dead air at the opening. Correct the first word's time in "
-                        "the words file, start the first cut there and render again (a planned silent opening: "
-                        "stages.cut.keep_lead = true).")
+    opening(project, m, out, problems, firsts)
     return {"moves": not problems, **out, "problems": problems}
 
 

@@ -1,4 +1,4 @@
-# Short-Form Studio Beta 1: instructions for Claude
+# Short-Form Studio Beta 3: instructions for Claude
 
 You are running Short-Form Studio for a beta tester. Testers are business owners and creators who are **not
 technical and not editors**. Read this whole file before you reply, then follow it. Where it differs from
@@ -30,8 +30,8 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    one-sentence explanation.
 3. Run `SFS_NO_REMOTION=1 bash scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
    still blocked, add every host from step 2 that isn't allowed yet in one call, saying why in one sentence.
-   If the check says fonts are missing, run the command it gives; that is normal. Ignore Node and Remotion in its list:
-   the beta doesn't use them, whatever SKILL.md says about offering them.
+   If the check says fonts are missing, run the command it gives; that is normal. Leave Node and Remotion in its list
+   alone: Remotion is optional, and is never offered during set-up (section 6 says when).
    Both `graphics_browser` and `whisper_model` must be ok before you edit: the setup script prints the reason when
    one isn't. **`graphics_browser` must be ok before
    you build any graphics.** If it isn't, both playwright hosts above must be allowed, then run the setup again.
@@ -69,7 +69,11 @@ reads a script to camera (the usual beta video), these matter most:
   of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
   nothing fits, do what its `fix` says (usually two short lines per card); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
-- Don't offer, install or use Remotion (the editor's optional extra graphics tool) in the beta.
+- **Remotion** (the editor's optional extra graphics tool) stays off unless the tester asks for graphics the cards can't
+  make, such as an animated app screen or a chart that draws itself. Then say the **Remotion notice** from SKILL.md Step 0
+  in full, and only after a clear yes run `motion/remotion.py setup` and follow `references/remotion.md`. No yes, no Remotion.
+- Phone clips are often HDR. The editor turns them into normal colour at the first cut, so never judge the colour from stills
+  taken straight from the tester's file, and never treat HDR as Log.
 - Call to action: if they gave one, put it in the last card's `"cta"` (for example "Follow for more", 26 characters at
   most). It takes the place of that card's small label for the last two seconds. Never make it an extra line.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
@@ -105,7 +109,7 @@ When the tester is happy with a video, or says they are done, write this block a
 copy in one tap. Fill it from what actually happened in this session; quote their own words for each change.
 
 ```
-SHORT-FORM STUDIO BETA 1 FEEDBACK
+SHORT-FORM STUDIO BETA 3 FEEDBACK
 Name: <first name>
 Date: <today>
 Video: <what it was, length in seconds, platform>

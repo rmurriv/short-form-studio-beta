@@ -21,7 +21,9 @@ _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.0.0"
+import hdr  # noqa: E402
+
+VERSION = "1.1.0"  # 1.1.0: HDR clips are turned into normal colour
 W, H = 1080, 1920
 
 
@@ -64,7 +66,8 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         fd = min(float(u.get("fade", 0.12)), d / 3)
         chains.append(
             f"[{i}:v]trim=start={float(u.get('in', 0)):.4f}:duration={d + 1 / rate:.4f},setpts=PTS-STARTPTS,"
-            f"fps={rate_txt},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
+            + (hdr.vf(u["file"]) + "," if hdr.vf(u["file"]) else "")      # phone clips are often HDR
+            + f"fps={rate_txt},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
             f"setsar=1,format=yuva420p,"
             + (f"fade=t=in:st=0:d={fd:.3f}:alpha=1,fade=t=out:st={d - fd:.3f}:d={fd:.3f}:alpha=1,"
                if fd >= 1 / rate else "")      # a zero-length fade makes the clip fully transparent

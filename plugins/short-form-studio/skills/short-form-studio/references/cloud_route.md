@@ -55,6 +55,8 @@ All OpusClip calls are MCP tools (`opusclip_*`). Python scripts never call the n
 5. Convert it, and make the reading copy you pick from:
    `python3 "$SFS/scripts/opus_words.py" <transcript.json> --out <project>/10_WORK/source_words.json --text <project>/10_WORK/transcript.txt`
 6. Save the OpusClip project id in `<project>/_project.md`.
+7. **A file (not a YouTube link): `footage_check.py scan` it before uploading** (SKILL.md §1). Upload the sound-fixed copy
+   when the sound cancels, and only one of two duplicates: every upload is read with paid minutes.
 
 ## C2. Pick the moments (Part 1 §2, unchanged)
 
@@ -79,6 +81,13 @@ No pick goes to OpusClip and nothing is generated on Higgsfield until the client
    `taste.py suggest "<client>" --tags <the short's tags>`. Plan "default" rules that way without asking; plan
    "ask" and "mixed" rules as the recommended choice. Put each suggestion's `line` in the short's `"taste"` list
    so the storyboard shows why (e.g. "Last time — B-roll (at the opening): No B-roll over the opening line").
+   **On-screen words** (`references/onscreen_copy.md`): read it before writing any card text. Decide for each short whether
+   it needs a written headline: only when the spoken opening is weak or a stranger would miss the context. If so, write 10
+   and put the best 3 on the short as `"headline"` (different angles, recommended first, each with the clip's words that
+   prove it). When the client has a saved `copy.cta`, set `"cta": true`. `storyboard.py` refuses a headline the
+   video doesn't back up and a call to action the client hasn't saved.
+   **Graphics:** read "Techniques worth borrowing" in `references/preset_explainer.md` first. If a short mostly explains an
+   idea, offer the Explainer style for it here, in one line with the reason.
 2. **B-roll library first (free):** for each B-roll beat,
    `broll_library.py search "<client>" "<what the beat shows>" --video <episode folder name>`. It only looks in this
    client's own library (they reuse only what they paid for) and never offers a clip used in this video or the
@@ -92,7 +101,8 @@ No pick goes to OpusClip and nothing is generated on Higgsfield until the client
    `storyboard_frames.py 10_WORK/storyboard.json --source "<YouTube link or the video file>"` (one face-cropped
    vertical screenshot per short; for YouTube it reads single frames, about 4 s per short, never the whole video),
    then `storyboard.py 10_WORK/storyboard.json --out 10_WORK/storyboard` and `open` the PNG.
-5. Ask: "Here's the plan for all the shorts. Happy with it, or anything to change?" Changes come back as
+5. If any short has headline options, ask which one to use (A, B, C or none) and save it as `"pick"`.
+   Ask: "Here's the plan for all the shorts. Happy with it, or anything to change?" Changes come back as
    "short 3, beat 2: …": edit the JSON, re-price, re-render, show it again. **Record every change the client makes**
    (here, on the test short and at the review): `taste.py record "<client>" --element <broll|graphics|captions|
    pacing|sfx|ending|framing|picks|label|other> --verdict <keep|add|like|remove|dislike|change> --tags <the
@@ -174,11 +184,14 @@ For each pick (projects can run in parallel, up to 10 at once):
      (40.4 → 32.9 s); already-tight YouTube podcast shorts lost 5–8% (1–2.3 s each). Run it AFTER
      `end_point.py` (it refuses a manifest that still ends with `end_after`). It keeps the untouched words in
      `words_cut.raw.json` and always starts from them: make word fixes THERE, then re-run `tighten.py`.
+   - `footage_check.py words <the ingest output .mp4> <words file>` lists speech the transcript skipped (`--fix` adds it:
+     do it before `tighten.py`), and after tightening `footage_check.py levels <clip project> --apply` brings a voice much
+     quieter than the speaker's up to the same level (SKILL.md §3.6).
    - Then the same caption steps as the local route: fix misheard names, `make_caption_preset.py`,
      `spice_format.py`, `director_template.py … --words 10_WORK/words_cut.json`, set `stages.captions`, then
      `zoom_plan.py <clip project> --client "<client>"` (gentle zooms, on by default), then
      `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
-     the framed picture and moves the captions down when they would cover it. Do it on every clip. If it says
+     the framed picture and moves the captions down when they would cover it. With several shots, each shot gets its own height. Do it on every clip. If it says
      `"ok": false`, there is no room under the chin at this size: make the captions smaller.
      Set `stages.mix.voice_lufs` = `audio.voice_lufs` from the client's profile.
 5. **B-roll (only the beats the approved storyboard marks, after the Higgsfield price was shown and approved):**
@@ -227,7 +240,12 @@ For each pick (projects can run in parallel, up to 10 at once):
    (Part 1 §3.10), after `motion_check.py <clip project>` passes (captions, cards and zooms really move; fix and
    render again if not): first and last words complete, right person in frame, captions correct, sound, 1080×1920,
    sync. Then show the user.
-7. **Motion graphics on this computer (Part 2), built INTO the short, under the captions.** Follow Part 2's
+7. **Editorial Light preset?** Use `--pipeline opus-editorial` from the start and follow
+   `references/preset_editorial_light.md` instead of this step (the page draws captions; no mograph or captions stage).
+   Otherwise:
+   **Explainer style chosen for this short?** Same pipeline: build the page with `motion/explainer.py` as
+   `references/preset_explainer.md` says, instead of `cards.py`.
+   **Motion graphics on this computer (Part 2), built INTO the short, under the captions.** Follow Part 2's
    creative steps as written (beat map from the storyboard, 3–5 reference images, style frames, approval), with
    these differences:
    - Reference images: offer the client's library first (`references.py pick` / `sheet`, as in SKILL.md Part 2
@@ -235,6 +253,18 @@ For each pick (projects can run in parallel, up to 10 at once):
      --refs <ids>`.
    - Cards are for **lists, explanations and labels for speakers/locations** (owner, Nov 18) — not for opinion or
      commentary lines. A card that arrives as the topic is named reads well.
+   - **Tracked tags first when the camera shows the thing being talked about** (owner, Dec 5 2026: "prioritize
+     motion tracking graphics if the opportunity presents itself"): pin a small label to the object as the camera
+     pans (a price on each painting, a name on each product) instead of a big text box. Measure each object's point
+     on a preview still (1080x1920 px), then `$SFS/motion/track.py <clip project> --anchor <name>:<t>:<x>:<y> …
+     --from <t0> --to <t1>` (follows it through pans on the newest `stages/broll` file → `10_WORK/motion/tracks.json`;
+     exit code 1 = tracking lost: re-anchor after that moment or shorten the range; a cut it can't follow ends the
+     track) and `$SFS/motion/tags.py <clip project> <tags.json> [--look glass|bare] [--client "<client>"]` (one
+     entry per tag: `{"tag": "$750K", "at": "<phrase>", "until": "<phrase>|+N", "track": "<name>", "lead": 120}`,
+     plus an optional running `"total"` the tags fly into). It times tags on `words_cut.json`, keeps them 40 px
+     inside the frame and out of the caption band, writes `anim.html` + `events.json` (sounds) and sets
+     `stages.mograph.html`. Preview it, then sounds, render and `check-graphics` exactly as for cards. Glass =
+     tinted fill and bright rim; bare = no shape, white text with a soft shadow — show both as style frames.
    - Word timings: use `10_WORK/words_cut.json` directly. It is already on the short's final timeline (after
      tightening), so no transcription is needed.
    - Preview style frames over the video WITHOUT captions: the newest file in `10_WORK/stages/broll/`
@@ -243,7 +273,10 @@ For each pick (projects can run in parallel, up to 10 at once):
      `engine.py <clip project>`. The graphics render before the captions, so captions always sit on top. Keep
      cards off B-roll spans unless the storyboard says otherwise.
    - First `engine.py <clip project> --to zoom` and `speakers.py caption-height … --apply`, so the framing and the
-     caption height are final. A call to action goes in the last card's `"cta"`, not in its lines. Then build the page with `$SFS/motion/cards.py <clip project> <cards.json>`. It places
+     caption height are final. The chosen headline is the first entry: `{"headline": "…", "from": "<clip words>"}` (plain
+     text for the first 3 s, no box). A call to action goes in the last card's `"cta": true`, not in its lines, or as its own
+     last entry `{"cta": true}` when no card is up at the end; pass `--client` so it uses the saved wording. Look again at
+     anything it lists under `"wording"`. Then build the page with `$SFS/motion/cards.py <clip project> <cards.json>`. It places
      the cards itself, clear of the head (hair included), the captions and the apps' buttons: the lower third when it
      is free, else the band above the head (close-ups, selfies). It makes the lines a little smaller when that is
      enough; when nothing fits it stops and its `fix` says what to change. Don't pass `--card-top` to get past that.
@@ -253,9 +286,9 @@ For each pick (projects can run in parallel, up to 10 at once):
      `stages.mograph.html`. Hand-edit the page afterwards only for looks the card list can't express.
    - **Graphics sounds, when the profile has `sfx.enabled` and there is a sound kit** (with neither a kit nor a yes to
      making one, leave them out and say so in one line; never hold up a short for it): every animation gets a sound: the box
-     in, each line in, the box out (only the entrances when the profile says `entrances-only`). "The sounds sell the motion graphic." After cards.py,
+     in, each line in, the box out. `ui_sounds.py place` follows the profile by itself: `entrances-only` = one sound as each box comes in, and `sfx.gain_db` for how loud. "The sounds sell the motion graphic." After cards.py,
      `ui_sounds.py place <clip project> --client "<client>"` puts one cue per animation into `stages.sfx.cues`
-     (subtle: about 10 dB under the voice) from the client's graphics sound kit. If it reports an overlap with a
+     (always well under the voice) from the client's graphics sound kit. If it reports an overlap with a
      storyboard sound effect on the same moment, keep one. No kit yet → it says so: make one (below).
      The kit holds **sound sets** (e.g. clean, tech, organic, generated): one short uses one set, so its sounds
      match. `ui_sounds.py sets "<client>"` lists them; on a client's first graphics, ask which set fits (play the

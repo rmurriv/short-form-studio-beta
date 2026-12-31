@@ -14,12 +14,16 @@ hold the workflow itself:
   *recommended answers* to the settings questions below, not silent defaults.
 - **Part 2 — `references/part2_motion_graphics.md`**: motion graphics on top of every finished
   short. **Follow it exactly as written.**
+- **Graphics preset: Editorial Light — `references/preset_editorial_light.md`**: a whole-frame look (white grid
+  canvas in split screens, big accent words behind the speaker, liquid glass boxes, captions that move around the frame).
+  Read it whenever the client picks this preset (Round 2) or their style kit says `"preset": "editorial-light"`.
 - **Cloud route — `references/cloud_route.md`** (v2): when the user has OpusClip connected, OpusClip
   reads the long video and cuts each pick; Claude still picks the moments and finishes every short.
   Read it whenever the user is on the cloud route (Step 0b).
 
 Read both files at the start of every run. This SKILL.md adds the question flow and the exact
-commands; when it and a reference file seem to differ on *what* to do, the reference file wins.
+commands; when it and a reference file seem to differ on *what* to do, the reference file wins, except where this file says
+it replaces a setting (the caption font is one).
 
 ---
 
@@ -38,6 +42,9 @@ commands; when it and a reference file seem to differ on *what* to do, the refer
 5. **Ask before installing, downloading or deleting anything.** Explain what and why in one line.
 6. **Short status lines.** One line per step ("Transcribing — about 2 minutes"). No walls of text.
 7. **Never invent** quotes, numbers or statistics — on cards, in captions, or in summaries.
+8. **Never show a wrong idea as a fact.** When the speaker quotes what people wrongly think ("everyone says you need
+   money to start"), a card shows it as wrong: "You need money to start" struck out, "Myth:", or a ≠ sign. A viewer with
+   the sound off reads only the card.
 
 ---
 
@@ -65,6 +72,7 @@ Engine pieces you will call (all bundled in this plugin):
 | Higgsfield price check | `$SFS/scripts/hf_estimate.py plan.json [--needs-quotes] [--json]` |
 | B-roll library (per client) | `$SFS/scripts/broll_library.py add|search|use|status|list <client> …` |
 | Storyboard page | `$SFS/scripts/storyboard.py storyboard.json --out <project>/10_WORK/storyboard` |
+| On-screen words (headline, card text, call to action) | read `references/onscreen_copy.md`; check one with `$SFS/scripts/onscreen_copy.py "<headline>" --from "<clip words>"` |
 | Creator profile (universal default + client kit on top) | `$SFS/scripts/profile.py show|load|save|diff|caption-args <client>` · `profile.py load default` |
 | Posting schedule (cloud route, after a yes) | `$SFS/scripts/post_plan.py plan\|compare` |
 | Fix OpusClip framing (split screens, early switches) | `$SFS/scripts/reframe_fix.py --find-splits` / `--source … --spans …` |
@@ -74,6 +82,7 @@ Engine pieces you will call (all bundled in this plugin):
 | Owner's training log (opt-in; off on client installs) | `$SFS/scripts/training.py log\|rules\|summary\|promote` — see "Training log" below |
 | New project folder | `$PLUGIN/vault/scripts/new_project.sh <client> <slug>` → prints the folder |
 | Google Drive download | `$PLUGIN/skills/footage-fetch/scripts/gdrive_pull.sh <client> <link> [slug]` |
+| Footage problems (cancelling sound, black ends, duplicates, skipped speech, a quiet second voice) | `$SFS/scripts/footage_check.py scan\|fix-sound\|words\|levels` |
 | Source inspection | `$PLUGIN/skills/source-intel/scripts/analyze.py --source <video> --out <json>` and `shot_check.py <video> --start S --end E --json` |
 | Word-level transcript (run ONCE per source) | `$PLUGIN/skills/long-form-ingest/scripts/transcribe_local.py <video> --out words.json` — uses the Mac's GPU on Apple Silicon automatically |
 | Reuse that transcript for a clip | `$SFS/scripts/remap_words.py <clip project> --source-words <source_words.json> --target cut\|delivered --out <words.json>` |
@@ -86,8 +95,14 @@ Engine pieces you will call (all bundled in this plugin):
 | Does it really move? (before showing any short) | `$SFS/scripts/motion_check.py <project>` |
 | Render engine | `$PLUGIN/skills/render/engine.py <project>` (`--to cut` = fast content draft, `--from <stage>` to force, `--bump` for a new version) |
 | Colour looks (LUTs) | `$SFS/scripts/luts.py list --profile <p>` and `$SFS/scripts/luts.py preview <video> --profile <p> --out <project>/10_WORK/looks.jpg --time <s>` — numbered sheet of the user's own frame in every suitable look |
+| Speaker cutout (text behind the head) | `$SFS/motion/matte.py setup` (one-time 15 MB model: ask first), then automatic in `render_frames.py` |
+| Editorial Light clip spec | `$SFS/motion/editorial_light_spec.py <clip project> spec.json --icons <folder>` → `editorial.json` (every spoken word once: captions, big words, boxes) |
+| Words on their real sound | `$SFS/scripts/retime.py <clip project> <cut.mp4>` (Apple Silicon): re-times `words_cut.json` when captions come in early or late |
+| Editorial Light page (preset) | `$SFS/motion/editorial_light.py <clip project> editorial.json [--client]` → whole-frame `anim.html` (template `$SFS/motion/editorial_light.html`); render with the same `render_frames.py` (it feeds the video in) or the engine's `editorial` stage |
 | Motion graphics | `$SFS/motion/template.html`, `$SFS/motion/render_frames.py preview\|draft\|final`, card page builder `$SFS/motion/cards.py` (both routes; places the cards clear of the head, captions and app buttons by itself), graphics sounds `$SFS/scripts/ui_sounds.py` (when the profile has `sfx.enabled` and there is a sound kit), worked example `$SFS/motion/example_when_clients_go_quiet.html` |
+| Explainer scenes (full-screen pictures and diagrams, pen marks, counters, progress marker; chosen per video) | `$SFS/motion/explainer.py <clip project> scenes.json --client "<client>"`; read `references/preset_explainer.md` first |
 | Richer graphics (optional): animated app screens, switches, charts, diagrams, maps, 3D | `$SFS/motion/remotion.py`; read `references/remotion.md` first |
+| Tracked tags (labels pinned to objects as the camera pans) | `$SFS/motion/track.py` + `$SFS/motion/tags.py` (`references/cloud_route.md` step 7) |
 
 Deeper engine notes, if you need them: `$PLUGIN/skills/<render|caption-clips|horizontal-to-vertical|edit>/ENGINE_NOTES.md`.
 They were written for the original team; anything there about paid APIs (AssemblyAI, Groq, Gemini),
@@ -122,18 +137,21 @@ so call it every time — never mention it, never ask an extra question for it. 
 2. Run `python3 "$SFS/scripts/setup_check.py"` (add `--drive` if they'll use a Google Drive link).
 3. If `"ready": true` → one line ("All set.") and move on. (Instructions you were started with that rule Remotion out
    win over everything about it here: don't offer or install it. Otherwise, if `optional_missing` names `node` or `remotion`, first
-   offer them once: "I can also add Remotion, for richer graphics like animated app screens and charts. It's a free
-   240 MB download, free to use for people and companies of up to 3; larger companies need their own licence from
-   remotion.dev. Add it?" Yes → run the `fix_command`s. No → `remotion.py decline`, and never ask again.) Then run `training.py start` and `training.py rules`,
+   offer them once: "I can also add Remotion, for richer graphics like animated app screens and charts. It's optional, and
+   everything else works without it. " then the **Remotion notice** below, then "Add it?" Yes → run the `fix_command`s. No → `remotion.py decline`, and never ask again.) Then run `training.py start` and `training.py rules`,
    silently, unless the instructions you were started with keep training off (`start` fetches notes from the owner's cloud sessions, and does nothing for anyone who never connected
    them; if it lists `conflicts`, ask the owner which side to keep: `training.py keep <item> mac|cloud`). Any rule printed
    is the owner's — use it as the default and the recommended answer all session (the user's own answers still win).
 4. Otherwise, list what's missing in plain English (use each item's `what` + `why_it_matters`),
    then ask **one** question: "Can I install these now? It takes about 5–10 minutes." On yes, run each
    `fix_command` in the order listed, then re-run the check.
-   - **On a new computer install everything in the list, Remotion and its skills included** (unless ruled out, see 3), and pass on its licence
-     line (free up to 3 people). If they don't want it, install the rest and run `remotion.py decline`. If only Remotion
-     fails, carry on: the cards don't need it.
+   - **Remotion is always its own question** (unless ruled out, see 3): install the rest on the first yes, then offer Remotion with the
+     notice below and install it only on a separate yes. No → `remotion.py decline`. If only Remotion fails, carry on:
+     the cards don't need it.
+   - **Remotion notice** (say it in full, before any install): "Remotion is a separate tool made by another company, about 240 MB. It's free for
+     people and companies of up to 3; larger companies must buy their own licence at remotion.dev/license. If you add it, you're
+     agreeing to Remotion's terms, and checking that you're allowed to use it is up to you. Short-Form Studio isn't
+     connected to Remotion and isn't responsible for it or for how it's used."
    - Remotion's skills appear in Claude's own list from the next session; until then read them where they are
      (`~/.claude/skills/remotion-*/SKILL.md`).
    - Items with `user_must_do_it: true` (Homebrew, connecting Google Drive, freeing disk space) need
@@ -164,7 +182,7 @@ on this computer (the local route), exactly as before.
      connected." Offer: sign up, connect, or carry on with the local route.
 3. **Sign-up links: always these exact links**, never OpusClip's or Higgsfield's plain website:
    - OpusClip: https://www.opus.pro/?via=willieds
-   - Higgsfield (B-roll and sound effects, coming in a later step of this version): https://higgsfield.ai/?fpr=willie-65fef1
+   - Higgsfield (B-roll and sound effects): https://higgsfield.ai/?fpr=willie-65fef1
 4. To connect a service, the user adds its connector in the Claude app's connector settings, signs in, and
    starts a new session. Walk them through it one step at a time and wait.
 5. Ask one question: "Use OpusClip for this video (recommended) or do everything on this computer?" Record the
@@ -222,6 +240,8 @@ After Round 1, check for this client's profile: `python3 "$SFS/scripts/profile.p
 - **Exit code 3 (none yet):** ask Round 2 below as normal, with `profile.py load default` as the recommended
   answers wherever it has one (it outranks the table's older recommendations). The profile is saved once the test short is approved
   (cloud route: `cloud_route.md` C5; local route: after the first approved short).
+- **It says NO SAVED STYLE YET:** only the client's wording is saved. Ask Round 2 and make a test short, exactly as for a
+  new client. Don't ask the wording questions again.
 - **A profile exists:** show its summary in plain English and ask one question:
   "Same as last time? (Recommended)" / "Same, but change a few things" / "Start fresh".
   - **Same:** skip Round 2 entirely. Use `profile.py load` for every answer (captions:
@@ -231,6 +251,17 @@ After Round 1, check for this client's profile: `python3 "$SFS/scripts/profile.p
   - **Start fresh:** ask Round 2 and save over it after approval.
 - Save with dotted fields, e.g. `profile.py save "<client>" --set captions.size=93 --set pacing.max_pause=0.15`
   (field list: `profile.py --help`). Never put passwords, tokens or keys in it (it refuses them).
+
+### Intake — The client's wording (once per client)
+
+If `profile.py load "<client>" --raw` has no `copy`, or there is no profile, ask these four once, together, and save them
+straight away (`profile.py save "<client>" --set copy.audience="…"`, then `copy.offer`, `copy.goal`, `copy.cta`):
+1. Who is watching, and what do they want or struggle with?
+2. What do you sell or stand for?
+3. What should these shorts do: get follows and comments (`engage`), or get people in touch (`lead`)?
+4. What should viewers do at the end, in your exact words? ("Nothing" is fine: leave `copy.cta` out and none is shown.)
+Never fill these in from another client. For a new batch, just confirm the goal in one line. They shape the headline, card
+text and call to action: `references/onscreen_copy.md`.
 
 ### Intake — Round 2 (settings; ask every one, the saved settings are the recommended answers)
 
@@ -250,7 +281,16 @@ Ask in 2 rounds of 3–4. Recommended answers (from Part 1 "SAVED SETTINGS"):
 | Camera profile | Normal video (what phones record unless Log is switched on) | iPhone Apple Log / Apple Log 2 · Sony S-Log3 |
 | Colour grade | None | A look from the built-in library (show the preview sheet) · Light house grade · their own LUT file |
 | Music | None | Their own licensed track (they provide the file) |
-| Logo / headline box / end card | None | — |
+| Graphics look | Studio default (light cards over the video, big captions) | **Editorial Light** (white split screens, words behind the speaker, liquid glass boxes, its own moving captions; `references/preset_editorial_light.md`) · **Explainer** (full-screen pictures and diagrams that build as the idea is spoken; offer it only for an idea-heavy talk, for this video; `references/preset_explainer.md`) |
+| Logo / end card | None (a written headline is offered per short, only where it helps; the call to action comes from the client's wording) | — |
+
+**Explainer** is a choice for this video, asked again next time even when the profile is unlocked; it keeps the normal pipeline and
+caption settings. Offer it when most of the clip explains a concept, a process or a comparison, and say why it fits.
+
+If they pick **Editorial Light**, the caption questions (font, entry, size, position, words, how they appear)
+don't apply: say the preset draws its own captions and skip them. Start every clip with
+`init_manifest.py … --pipeline editorial` (cloud route: `opus-editorial`) and skip §3 step 6; the delivered short is
+a clean, caption-free edit until the Part 2 page is built.
 
 Record the answers in `<project>/_project.md`. Map them to the engine:
 - Font/size/position/words/entry → `make_caption_preset.py --font auto|helvetica-black|helvetica|inter-black|inter|montserrat|"<Font Full Name>" --size 93 --y 56 --max-words 3 --max-chars 14 --canvas 1080`
@@ -259,7 +299,9 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
   swaps in plain Helvetica for display names like "Helvetica Neue Bold". Check `"weights"` in its output.)
 - Framing: tracking is the engine default. "Fixed crop" → `"lock_x": true` in `stages.reframe`.
 - Camera profile: ask in plain words ("Did you film with Log turned on — the flat, grey-looking setting?").
-  Check yourself too: log footage looks flat and washed-out in a contact sheet. Normal → `"profile": "rec709"`;
+  Check yourself too: log footage looks flat and washed-out in a contact sheet. **iPhone HDR looks grey there too, and is
+  not log**: if `ffprobe` gives `color_transfer` as `arib-std-b67` or `smpte2084`, use `rec709`. The cut turns HDR into
+  normal colour by itself, so judge the picture on the cut, never on stills taken straight from the source. Normal → `"profile": "rec709"`;
   Apple Log or Apple Log 2 → `"profile": "applelog"`; Sony S-Log3 → `"profile": "slog3"`. Other log formats
   (Canon, Panasonic, DJI…) aren't supported yet: say so, and suggest they export a normal-video version first.
 - Grade (all in `stages.grade`):
@@ -293,12 +335,19 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
 - **Drive link:** run `gdrive_pull.sh <client> <link> <slug>` (it checks space, downloads with
   resume, verifies the file, and creates the project). **Uploaded file:** `new_project.sh <client> <slug>`
   then *copy* the file into `00_SOURCE/` (never move or edit the original).
+- **Check the footage first:** `footage_check.py scan <every video>`. It changes nothing.
+  - `"cancels": true` → run the `fix_sound` line it prints and use that copy as the source from here on (transcript, cuts,
+    everything). Left alone, speech-to-text hears near silence and the short is silent on many phones.
+  - `duplicates` → tell the user which videos are the same recording and edit one of them.
+  - `black` → keep every cut inside `use`.
 - Inspect: `ffprobe` (duration, resolution, frame rate), `analyze.py` (faces, audio), and a contact
   sheet. Look at the frames yourself: camera changes, where the face is, audience members, audio quality.
 - Transcribe the whole source **once**: `transcribe_local.py 00_SOURCE/<file> --out 10_WORK/source_words.json`.
   Reuse an existing usable transcript if there is one. This is the only Whisper run in the whole
   workflow. On Apple Silicon it uses the GPU automatically; give the user a rough time and say it's
   a one-off for this video. Every clip from this source reuses this file (copy or point to it).
+- Then `footage_check.py words <video> 10_WORK/source_words.json --fix`: finds long stretches of speech the transcript
+  skipped, listens to just those again and adds the words. Do it before picking clips.
 
 ### 2. Clip selection  (Part 1 §2)
 
@@ -334,18 +383,22 @@ For each chosen clip:
    - **Caption timing (always):** `tighten.py <clip project> --timing-only <the cut .mp4>` — moves word edges
      Whisper stretched over a silence back onto the voice (otherwise a caption can appear ~0.5 s early). Safe
      to re-run after any change to `words_cut.json`.
+   - `footage_check.py levels <clip project> --apply`: a voice much quieter than the speaker's (a question asked off
+     camera) is brought up to the same level. Listen to what it lists: a whisper meant as a whisper stays as it is
+     (delete that line from `stages.mix.lift`).
    - `make_caption_preset.py --out 10_WORK/caption_preset.json <answers>`
    - `spice_format.py --words 10_WORK/words_cut.json 10_WORK/spice_norm.json`, read it (it lists numbers as digits; the captions keep them as spoken).
    - `director_template.py 10_WORK/spice_norm.json --out 10_WORK/director_stream.json --words 10_WORK/words_cut.json --strong <i,...> --emphasis <i,...> --payoff <i>`
      — always pass `--words`: it keeps every caption inside one sentence/clause (tight pacing otherwise merges them).
      — choose indexes yourself: stressed words → strong, key words/numbers → emphasis, the two to four key
-     phrases → payoff (every word of each phrase). Keep it light.
+     phrases → payoff (every word of each phrase). Keep it light. If the client's profile has `graphics.key_phrases.size`,
+     list those words in `--key` instead of `--payoff`: each phrase then stands alone at that size.
    - `zoom_plan.py <clip project> --client "<client>"` → gentle zooms on the key phrases and a small step on jump
      cuts (on by default; `--clear` only if the client asked for none).
    - In `manifest.json` → `stages.captions`: `preset`, `words`, `director` (absolute paths), `"no_layout": true`.
      `words` is `10_WORK/words_cut.json`, never `source_words.json` or `spice_norm.json`.
    - `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
-     the framed picture and moves the captions down when they would cover it. Do it on every clip. If it says
+     the framed picture and moves the captions down when they would cover it. With several shots, each shot gets its own height. Do it on every clip. If it says
      `"ok": false`, there is no room under the chin at this size: make the captions smaller.
    - Sound: `stages.mix.voice_lufs` = `audio.voice_lufs` from `profile.py load "<client>"`. The mix stage measures the
      result and adjusts until it is there with peaks under -1 dB; it prints `CHECK THIS` if it couldn't.
@@ -362,7 +415,8 @@ For each chosen clip:
    `cuts.json` / the preset / the director and re-run `engine.py` — only changed stages rebuild.
    Use `--bump` so each approved revision becomes `v2`, `v3`… (folder, and the `_V1` in the file name).
 
-Only when the user approves the edit, go to Part 2 for that clip.
+Only when the user approves the edit, go to Part 2 for that clip. Cards from `cards.py` and Explainer scenes don't wait for
+that: they are already in this first full render, once their wording is approved.
 
 ---
 
@@ -372,6 +426,18 @@ Only when the user approves the edit, go to Part 2 for that clip.
 below, as a separate pass on the approved short, are for graphics you build by hand or add to a finished video.
 
 Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered short.
+**Editorial Light preset:** follow `references/preset_editorial_light.md` for steps 3–8 (clip spec → `editorial_light_spec.py` → `editorial_light.py`,
+not hand-built cards). The creative brief shrinks to accent colour, hook words, and which beats get split or
+canvas layouts; the look itself is already decided.
+
+**Graphics sounds** are on by default, but no sounds come with the plugin: without a sound kit for this client the graphics
+are silent. Say so once, and offer to make a kit from sounds they have the rights to (`ui_sounds.py add`).
+
+**A second look of the same cut:** copy the whole clip project folder, change the old folder name to the new one in the copy's
+`manifest.json` and `10_WORK/caption_layout.json`, build the other graphics there and render. The first one stays as it is.
+
+**Explainer style:** follow `references/preset_explainer.md` instead of cards. **Any style:** read its "Techniques worth
+borrowing" before the beat map.
 
 1. **Word timings (Part 2 Step 1):** no new transcription —
    `remap_words.py <clip project> --source-words <source_words.json> --target delivered --out 10_WORK/motion/words.json`.
@@ -379,6 +445,14 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
 2. **Beat map (Step 2):** group words into beats (one idea each), choose the trigger word and time
    for each, list what to avoid (captions band at the chosen caption height, the face, shot changes).
    Show the user the beat map as a short numbered list: time · words · proposed graphic.
+   If the spoken opening is weak or lacks context and no storyboard was made (local route), offer 3 headline options here
+   (`references/onscreen_copy.md`: write 10, best 3, different angles, recommended first) and wait for a pick.
+   **When the camera shows the thing being talked about, propose tracked tags first** (owner rule, Dec 5 2026):
+   small labels pinned to each object that move with the camera pan — never a big text box over the shot. Build
+   them with `$SFS/motion/track.py` (follow each object's point → `10_WORK/motion/tracks.json`; it reports lost
+   tracking instead of drifting) and `$SFS/motion/tags.py` (tags timed on the words, `glass` or `bare` look, the
+   client's style kit with `--client`, sounds in `events.json`), as `references/cloud_route.md` step 7 shows.
+   Cards stay for lists, explanations and labels.
 3. **Creative brief (Step 3), rounds of 3–4 questions, recommended first.** Always ask for
    **3–5 reference images** (screenshots of designs they like). **Check the client's reference library first:**
    `references.py pick "<client>" --tags graphics` — if it has some, make `references.py sheet "<client>" --tags
@@ -386,7 +460,7 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    screenshots or videos (files, or links) go in with `references.py add "<client>" <files…> --tags <what they're
    for> --note "<their words>"`, so they're there next time. After the video: `references.py use "<client>" <ids>
    --video "<episode>"`. Then: look (light / dark / brand colours, from the references),
-   accent colour, density (every beat vs key beats; may drop a beat for readability), card copy
+   accent colour, density (every beat vs key beats; may drop a beat for readability), card copy (`references/onscreen_copy.md`)
    (short UI labels vs the speaker's words), perspective and topic (whose screen is it? what's the
    content about?). If references conflict, don't ask again — let the style frames decide.
    A beat that shows an app screen, a process or a chart can be made with Remotion instead (`references/remotion.md`).

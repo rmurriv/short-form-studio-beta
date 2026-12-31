@@ -19,6 +19,11 @@ storyboard.json:
    version with a different opening (one more OpusClip cut, added to the short's minutes). Only once
    `profile.py unlocked` says so.
    Batch mode: one storyboard per video, then `storyboard.py first.json --combine second.json …` for one total.
+   A short that needs a written headline (weak spoken opening, or missing context; references/onscreen_copy.md) carries
+   "headline": {"why": "the opening line needs context", "options": [{"text": "He paid $359M for a logo", "angle":
+   "number", "from": "it was a $359 million deal"}, …3 options, different angles, recommended first], "pick": 1}
+   ("from" = the clip's words that prove it, checked against source_words.json next to the storyboard; "pick" once the
+   client has chosen). "cta": true shows the client's saved call to action over the last seconds.
    A beat filled from the B-roll library also has "broll_library": "<clip id>" (shown as free; leave it out of the
    Higgsfield plan).
 
@@ -31,6 +36,8 @@ from pathlib import Path
 from string import Template
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import onscreen_copy   # noqa: E402
 FONTS = HERE.parents[1] / "caption-clips" / "fonts" / "studio"
 MIN_GRAPHIC_S = 3.0     # a beat with a graphic needs at least this long before the next beat (owner, Nov 17: a card
                         # that gets ~1 s "will be too quick" — viewers need time to read it)
@@ -62,8 +69,9 @@ def spans_of(b, beats, j, L):
     return out
 
 
-def plan(sb: dict) -> dict:
-    """Validate and work out every number the page shows. Returns {"shorts": [...], "totals": {...}, "problems": [...]}."""
+def plan(sb: dict, wording=None, heard=None) -> dict:
+    """Validate and work out every number the page shows. Returns {"shorts": [...], "totals": {...}, "problems": [...]}.
+    wording = the client's saved copy.* fields; heard = every word of the source video, when known."""
     problems, shorts = [], []
     hf = sb.get("higgsfield") or {}
     hf_lines = hf.get("lines", [])
@@ -92,6 +100,15 @@ def plan(sb: dict) -> dict:
             for key, _, label in MARKS:
                 if key in b and not str(b[key] or "").strip():
                     problems.append(f"Short {k}, beat {j}: the {label} marker needs a few words on what it shows.")
+        if s.get("headline"):
+            problems += [f"Short {k}: {x}." for x in onscreen_copy.options_problems(s["headline"], heard)]
+        if s.get("cta"):
+            saved = (wording or {}).get("cta")
+            bad = onscreen_copy.cta_problem(s["cta"], saved, sb.get("client") or "this client")
+            if bad:
+                problems.append(f"Short {k}: {bad}")
+            else:
+                s = {**s, "cta": saved}
         hf_cost = round(sum(l["subtotal"] for l in hf_lines if l.get("short") == k), 2)
         counts = {key: sum(1 for b in beats if b.get(key)) for key, _, _ in MARKS}
         counts["broll_library"] = sum(1 for b in beats if b.get("broll") and b.get("broll_library"))
@@ -157,6 +174,18 @@ def layer_html(layer, L):
             f'<div class="lane-track scale">{ticks}<span class="tick end" style="left:100%">{mmss(L)}</span></div></div></div>')
 
 
+def headline_html(h):
+    """The headline options, recommended (or chosen) one marked."""
+    if not h:
+        return ""
+    e, pick = html.escape, h.get("pick")
+    rows = "".join(
+        f'<div class="opt{" best" if i == (pick or 1) else ""}"><span class="optn">{"ABC"[i - 1]}</span><div><b>{e(o["text"])}</b>'
+        f'<span>{e(o["angle"])}{" · chosen" if pick == i else " · recommended" if i == 1 and not pick else ""} · '
+        f'from “{e(o["from"])}”</span></div></div>' for i, o in enumerate(h["options"], 1))
+    return f'<div class="heads"><em>Headline on screen, first 3 s</em><span class="why">{e(h["why"])}</span>{rows}</div>'
+
+
 def g(n):
     return f"{n:g}"
 
@@ -210,6 +239,7 @@ def render_html(sb: dict, p: dict) -> str:
 <div class="line"><em>Ends on</em>“{e(s.get("end", ""))}”</div></div>
 {"".join(f'<div class="taste">{e(x)}</div>' for x in s.get("taste", []))}
 {f'<div class="taste hook">Hook B opens on “{e(s["hook_b"]["start"])}” — a second version of this short, named _B</div>' if s.get("hook_b") else ""}
+{headline_html(s.get("headline"))}{f'<div class="taste cta">Last seconds, on screen: “{e(s["cta"])}”</div>' if s.get("cta") else ""}
 <div class="track">{"".join(beats)}</div>{layer_html(s["layer"], L)}</div>
 <div class="side">{"".join(side)}</div></section>''')
     notes = []
@@ -256,6 +286,17 @@ def combine(totals_list):
     return t
 
 
+def context(sb, folder):
+    """(the client's saved wording, every word of the source video or None)."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("sfs_profile", HERE / "profile.py")
+    prof = importlib.util.module_from_spec(sp); sp.loader.exec_module(prof)
+    f = folder / "source_words.json"
+    d = json.loads(f.read_text()) if f.exists() else None
+    words = d.get("words") if isinstance(d, dict) else d
+    return (prof.wording(sb["client"]) if sb.get("client") else {}), " ".join(w["word"] for w in words) if words else None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("storyboard")
@@ -265,14 +306,15 @@ def main():
                     help="batch mode: print one combined estimate for this and these other storyboards")
     a = ap.parse_args()
     if a.combine:
-        plans = [plan(json.loads(Path(f).read_text())) for f in [a.storyboard, *a.combine]]
+        boards = [(json.loads(Path(f).read_text()), Path(f).resolve().parent) for f in [a.storyboard, *a.combine]]
+        plans = [plan(sb, *context(sb, d)) for sb, d in boards]
         bad = [q for pl in plans for q in pl["problems"]]
         if bad:
             print("\n".join(bad), file=sys.stderr); sys.exit(2)
         print(json.dumps(combine([pl["totals"] for pl in plans]), indent=1))
         return
     sb = json.loads(Path(a.storyboard).read_text())
-    p = plan(sb)
+    p = plan(sb, *context(sb, Path(a.storyboard).resolve().parent))
     if p["problems"]:
         print("\n".join(p["problems"]), file=sys.stderr)
         sys.exit(2)

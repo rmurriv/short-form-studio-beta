@@ -1,4 +1,4 @@
-Turn the video I attached into a finished vertical short with Short-Form Studio Beta 1.
+Turn the video I attached into a finished vertical short with Short-Form Studio Beta 3.
 
 I'm not technical: do everything yourself, never ask me to run a command or edit a file, and only stop when I need to tap something (then tell me exactly what to tap).
 

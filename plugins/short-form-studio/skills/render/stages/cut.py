@@ -45,6 +45,7 @@ if VIBE_SHARED not in _sys.path:
 # ── end bootstrap ──
 import json
 import subprocess
+import hdr
 from fractions import Fraction
 from pathlib import Path
 
@@ -60,7 +61,8 @@ try:
 except Exception:
     _snap = None
 
-VERSION = "1.7.0"  # 1.7.0: the sound of neighbouring pieces overlaps by 20 ms at each join. Each piece's sound used to
+VERSION = "1.8.0"  # 1.8.0: HDR footage (the iPhone default) is turned into normal colour here (_shared/hdr.py).
+                   # 1.7.0: the sound of neighbouring pieces overlaps by 20 ms at each join. Each piece's sound used to
                    #        end a little before its picture, so a noisy room dropped to silence at every cut.
                    # 1.6.0: "max_pause" shortens the pauses inside every segment, measured on the sound; "words"
                    #        (the source transcript) protects softly spoken words.
@@ -151,6 +153,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             "-ss", f"{in_t:.3f}", "-i", str(seg_a),
             "-t", f"{dur:.3f}",
             "-map", "0:v:0", "-map", "1:a:0",  # first tracks only: iPhone spatial-audio (APAC) tracks have no ffmpeg decoder
+            *(["-vf", hdr.vf(seg_v)] if hdr.vf(seg_v) else []),
             "-r", source_rate, "-fps_mode", "cfr",
             *__import__("venc").vt_args("25M"), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k",

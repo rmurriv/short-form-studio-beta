@@ -1,0 +1,5 @@
+{
+  "name": "opus-editorial",
+  "description": "Short-Form Studio cloud route with the Editorial Light preset: ingest (OpusClip clip, captions off) -> grade -> broll -> editorial (whole-frame page: layouts, graphics and pill captions; no html = clean pass-through) -> mix -> sfx -> leadfix. No captions stage: the page draws them.",
+  "stages": ["ingest", "grade", "broll", "editorial", "mix", "sfx", "leadfix"]
+}

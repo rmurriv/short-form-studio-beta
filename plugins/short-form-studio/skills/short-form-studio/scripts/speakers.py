@@ -19,7 +19,10 @@
       How low the captions must sit to stay off the chin in this short. Run it after `engine.py <clip project> --to zoom`
       (it needs the framed, zoomed picture) and before the full render. --apply writes the height into
       10_WORK/caption_preset.json when the one there covers a face. It only ever moves captions down, and never below
-      the area the platforms keep clear. Cloud test, Dec 19: 66% sat on the chin of a selfie filmed from below.
+      the area the platforms keep clear. When the short has several shots and the profile doesn't fix the captions in
+      one place, each shot gets its own height, just under that shot's chin (above the head when there is no room below),
+      written to 10_WORK/caption_layout.json; captions move on the cut itself. A preset whose layout is fixed (profile
+      captions.placement "fixed: …") is never moved: it only reports that a face is covered. Cloud test, Dec 19: 66% sat on the chin of a selfie filmed from below.
 
   speakers.py check-graphics <clip project> [--fps 2]
       Uses the transparent graphics layer (10_WORK/motion/MOGRAPH_alpha.mov) and the faces in the short (YuNet, the
@@ -30,7 +33,7 @@ Its word timing is rough (0.1-0.3 s), which is fine for this.
 """
 import os
 os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")   # quiet the per-call setPreferableTarget warnings
-import argparse, json, subprocess, sys
+import argparse, json, re, subprocess, sys
 from pathlib import Path
 
 import numpy as np
@@ -107,6 +110,13 @@ def overlaps(alpha_box, faces, pad=0):
     return False
 
 
+def covers(rgba, faces, pad=0):
+    """Whether solid pixels of the graphic lie on a face. Finer than the box around the whole graphic: words curved
+    around a head have the head inside their box without touching it."""
+    H, W = rgba.shape[:2]
+    return any((rgba[max(0, y0 - pad):min(H, y1 + pad), max(0, x0 - pad):min(W, x1 + pad), 3] > 110).any() for x0, y0, x1, y1 in faces)
+
+
 def alpha_box(rgba):
     a = rgba[:, :, 3]
     ys, xs = np.nonzero(a > 110)       # the card itself, not its soft shadow or a card still fading in
@@ -162,8 +172,9 @@ def head_box(face):
     return x0, int(y0 - HAIR * (y1 - y0)), x1, y1
 
 
-def caption_band(proj):
-    """(top, bottom) px the captions can use, two lines included, from 10_WORK/caption_preset.json; None if not set yet."""
+def caption_band(proj, span=None):
+    """(top, bottom) px the captions can use, two lines included, from 10_WORK/caption_preset.json; None if not set yet.
+    With a height per shot: over the shots inside span (start, end), or over the whole short."""
     f = proj / "10_WORK" / "caption_preset.json"
     try:
         P = json.loads(f.read_text())
@@ -171,7 +182,16 @@ def caption_band(proj):
         mid = float(P["layout"]["y_percent_from_top"]) * 19.2
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return int(mid - size), int(mid + size)
+    mids = [mid]
+    try:
+        use = json.loads((proj / "manifest.json").read_text())["stages"]["captions"].get("layout")
+        L = json.loads(Path(use).read_text()) if use else None
+    except (OSError, ValueError, KeyError, TypeError):
+        L = None
+    if L:
+        fps, (a, b) = L["meta"]["fps"], span or (0, 1e9)
+        mids = [s["safe_y_pct"] * 1920 for s in L["segments"] if s["start_i"] / fps < b and (s["end_i"] + 1) / fps > a] or mids
+    return int(min(mids) - size), int(max(mids) + size)
 
 
 def bands(head_tops, chins, card_h, captions=None):
@@ -250,18 +270,84 @@ def caption_height(face_bottoms, size, y_now):
             "note": "the chin is too low for captions under it at this size: use a smaller size or frame the shot wider"}
 
 
+MIN_SHOT, SAME_Y = 1.0, 3.0     # a shot shorter than this keeps the height before it; heights this close (%) are one
+
+
+def shot_starts(video):
+    """Seconds where a new shot starts in the framed picture (hard cuts), 0 included."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-vf",
+                          "scale=270:480,select='gt(scene,0.3)',showinfo", "-an", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    return [0.0] + [float(x) for x in re.findall(r"pts_time:([\d.]+)", err) if float(x) > 0.1]
+
+
+def shot_heights(faces, starts, end, size, y_now):
+    """[(start, end, y %)] one caption height per shot. faces: [(t, head top, chin)] of the person in the shot."""
+    half, shots = 0.55 * size, []                       # shots: [start, end, y or None, under the chin?]
+    for a, b in zip(starts, starts[1:] + [end]):
+        mine = [f for f in faces if a <= f[0] < b]
+        y, below = None, True
+        if mine and b - a >= MIN_SHOT:
+            under = float(np.percentile([f[2] for f in mine], 95)) + CHIN_GAP + half
+            over = float(np.percentile([f[1] for f in mine], 5)) - HAIR_GAP - half
+            if under <= CAPTION_FLOOR - half:
+                y = float(np.ceil(max(under, 0.4 * 1920) / 19.2))
+            elif over - half >= TOP_BAND:
+                y, below = float(np.floor(over / 19.2)), False
+            else:
+                y = float(np.floor((CAPTION_FLOOR - half) / 19.2))
+        last = shots[-1] if shots else None
+        if last and y is None:                          # too short, or nobody in it: keep the height before it
+            last[1] = b
+        elif last and last[2] is None:                  # nothing seen until now
+            last[1:] = [b, y, below]
+        elif last and below == last[3] and abs(y - last[2]) < SAME_Y:
+            last[1], last[2] = b, max(y, last[2]) if below else min(y, last[2])
+        else:
+            shots.append([a, b, y, below])
+    return [(a, b, y_now if y is None else y) for a, b, y, _ in shots]
+
+
 def cmd_caption_height(a):
     proj = a.project.resolve()
     f = proj / "10_WORK" / "caption_preset.json"
     P = json.loads(f.read_text())
     video = framed_video(proj)
-    bots = []
-    for rgb in frames(video, a.fps):
+    seen = []
+    for k, rgb in enumerate(frames(video, a.fps)):
         b = face_boxes(rgb)
         if b:
-            bots.append(max(b, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))[3])
+            face = max(b, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+            seen.append((k / a.fps, head_box(face)[1], face[3]))
+    bots = [x[2] for x in seen]
     r = caption_height(bots, P["font_size_px"] * 1080 / P["video"]["width"], float(P["layout"]["y_percent_from_top"]))
     r.update(faces_seen=len(bots), looked_at=f"{video.parent.name}/{video.name}")
+    if P["layout"].get("fixed"):
+        covers = not r["ok"] or r["y"] != P["layout"]["y_percent_from_top"]
+        r.update(ok=True, y=P["layout"]["y_percent_from_top"], fixed=True)
+        r.pop("note", None)
+        if covers and seen:
+            r["note"] = "the captions cross the face at times; this client's captions are fixed there, so they were not moved"
+    starts = shot_starts(video) if seen and not P["layout"].get("fixed") else [0.0]
+    mp = proj / "manifest.json"
+    m = json.loads(mp.read_text()) if mp.exists() else {}
+    cap = m.setdefault("stages", {}).setdefault("captions", {})
+    had = cap.pop("layout", None)
+    shots = shot_heights(seen, starts, 1e6, P["font_size_px"] * 1080 / P["video"]["width"], r["y"]) if len(starts) > 1 else []
+    if len({y for *_, y in shots}) > 1:
+        rate = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                               "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout.strip().strip(",")
+        fps = int(rate.split("/")[0]) / int(rate.split("/")[1])
+        frame = lambda t: int(round(t * fps))
+        r.update(ok=True, y=shots[0][2], shots=[{"from": round(s, 2), "y": y} for s, _, y in shots])
+        r.pop("note", None)
+        if a.apply:
+            f2 = proj / "10_WORK" / "caption_layout.json"
+            f2.write_text(json.dumps({"meta": {"fps": fps}, "segments": [
+                {"start_i": frame(s), "end_i": frame(e) - 1, "safe_y_pct": y / 100} for s, e, y in shots]}, indent=1))
+            cap["layout"] = str(f2)
+    if a.apply and mp.exists() and cap.get("layout") != had:
+        mp.write_text(json.dumps(m, indent=2))
     if a.apply and r["y"] != P["layout"]["y_percent_from_top"]:
         P["layout"]["y_percent_from_top"] = r["y"]
         P.setdefault("_studio", {})["y"] = r["y"]
@@ -305,14 +391,19 @@ def cmd_check(a):
         return 0
     m = json.loads((proj / "manifest.json").read_text())
     video = framed_video(proj)
+    ev = proj / "10_WORK" / "motion" / "events.json"     # full-screen scenes (motion/explainer.py) replace the talker on purpose
+    full = json.loads(ev.read_text()).get("full_screen", []) if ev.exists() else []
     hits = []
     for k, (rgb, rgba) in enumerate(zip(frames(video, a.fps), frames(mov, a.fps, "rgba", 4))):
+        if any(s - .5 / a.fps <= k / a.fps <= e + .5 / a.fps for s, e in full):      # a sampled frame can be half a step off its time
+            continue
         box = alpha_box(rgba)
         faces = face_boxes(rgb) if box else []
         faces = [head_box(f) for f in main_faces(faces)]
-        if overlaps(box, faces, pad=-12):   # a touch at the edge is the last of the card's entrance, not a cover
+        if overlaps(box, faces, pad=-12) and covers(rgba, faces, pad=-12):   # a touch at the edge is the last of the card's entrance, not a cover
             hits.append({"t": round(k / a.fps, 2), "graphic": box, "faces": faces})
-    print(json.dumps({"checked": True, "samples_per_second": a.fps, "graphics_over_faces": hits}, indent=1))
+    print(json.dumps({"checked": True, "samples_per_second": a.fps, "graphics_over_faces": hits,
+                      **({"full_screen": full} if full else {})}, indent=1))
     return 1 if hits else 0
 
 

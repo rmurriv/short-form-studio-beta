@@ -77,6 +77,10 @@ def card_in_b(card, a_words, b_words):
         if r == "end" or str(r).startswith("+"):
             return r
         return r if find(b_words, [_n(x) for x in str(r).split() if _n(x)]) is not None else None
+    if card.get("headline"):                    # written for A's opening
+        return None
+    if "start" not in card:                     # a call to action of its own: always the last seconds
+        return card
     start, end = ref(card["start"]), ref(card["end"])
     lines = [[text, ref(on)] for text, on in card.get("lines", [])]
     if start is None or end is None or any(on is None for _, on in lines):
@@ -159,7 +163,7 @@ def cmd_remap(a):
             if moved:
                 keep.append(moved)
             else:
-                notes.append(f"graphic '{c.get('eyebrow')}' was timed on A's old opening: dropped")
+                notes.append(f"graphic '{c.get('headline') or c.get('eyebrow')}' was timed on A's old opening: dropped")
         (B / "10_WORK" / "motion").mkdir(parents=True, exist_ok=True)
         spec_p = B / "10_WORK" / "motion" / "cards_from_A.json"
         spec_p.write_text(json.dumps(keep, indent=1))

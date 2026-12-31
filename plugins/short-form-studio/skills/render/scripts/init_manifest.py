@@ -119,7 +119,7 @@ def main():
     title = a.title or project.name.split("_", 1)[-1] if "_" in project.name else project.name
 
     # Per-pipeline manifest skeletons. Keep these minimal; user fills in specifics.
-    if a.pipeline in ("listicle", "single", "branded-single"):
+    if a.pipeline in ("listicle", "single", "branded-single", "editorial"):
         preset = "talking-head"
     elif a.pipeline == "qa":
         preset = "stage"
@@ -129,7 +129,7 @@ def main():
     # LOCKED 2026-06-11 (StayInAGreatMood) — single-cam Speaker desk/talking-head defaults so a clip
     # comes out right the FIRST time. Q&A/multicam keeps the per-angle layout analyzer ON.
     SPEAKER_SPICE58 = str(SKILL_DIR.parent / "caption-clips" / "presets" / "spice_speaker58.json")
-    single_cam = a.pipeline in ("listicle", "single", "branded-single", "opus")
+    single_cam = a.pipeline in ("listicle", "single", "branded-single", "opus", "editorial", "opus-editorial")
     if single_cam:
         reframe_cfg  = {"preset": preset, "zoom": 1.4, "eye_y": 0.30, "res": "1080"}
         if is_vertical(master):      # already 9:16: cropping in would push the head up into the cards' space
@@ -174,12 +174,29 @@ def main():
             "grade": st["grade"], "zoom": st["zoom"], "broll": {"clips": []}, "mograph": {"html": ""},
             "captions": st["captions"], "mix": st["mix"], "sfx": {"cues": []}, "leadfix": st["leadfix"],
         }
+    if a.pipeline == "opus-editorial":
+        # Editorial Light on the cloud route: the page draws captions, so there is no captions stage.
+        st = manifest["stages"]
+        manifest["stages"] = {
+            "ingest": {"clip": "00_SOURCE/clip.mp4", "clip_meta": "00_SOURCE/clip.json"},
+            "grade": st["grade"], "broll": {"clips": []}, "editorial": {"html": ""},
+            "mix": st["mix"], "sfx": {"cues": []}, "leadfix": st["leadfix"],
+        }
+    elif a.pipeline == "editorial":
+        # Editorial Light, local route: no captions stage (the page draws them); empty html = clean short.
+        manifest["stages"].pop("captions", None)
+        manifest["stages"].pop("brand", None)
+        manifest["stages"].pop("zoom", None)          # the page moves the speaker itself
+        manifest["stages"]["editorial"] = {"html": ""}
+        manifest["stages"]["sfx"] = {"cues": []}
     apply_local_brand_defaults(manifest, single_cam)
+    if a.pipeline in ("editorial", "opus-editorial"):
+        manifest["stages"].pop("captions", None)
     manifest_path.write_text(json.dumps(manifest, indent=2))
     print(f"wrote {manifest_path}")
 
     cuts_path = work_dir / "cuts.json"
-    if a.pipeline != "opus" and not cuts_path.exists():
+    if a.pipeline not in ("opus", "opus-editorial") and not cuts_path.exists():
         cuts_path.write_text(json.dumps({"segments": [
             {"in": 0.0, "out": 0.0, "text": "fill me in", "label": "hook"}
         ]}, indent=2))

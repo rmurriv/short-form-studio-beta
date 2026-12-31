@@ -23,6 +23,12 @@
 
 The page must be 1080x1920 and expose window.setTime(seconds). If the video is 4K (2160x3840),
 frames are rendered at 2x device scale so the graphics stay sharp.
+
+WHOLE-FRAME PAGES (Editorial Light, motion/editorial_light.py): a page that sets window.NEEDS_PLATE draws the whole
+frame itself and moves the speaker. The video's own frames are fed to it one by one (window.setPlate), and the
+output IS the finished picture: draft/final write the MP4 with the video's sound; frames writes full JPEG frames
+(f_%05d.jpg) for the editorial engine stage. No transparent MOV is made for these pages (the speaker moves, so a
+graphics-only layer can't rebuild the shot in Resolve or Premiere).
 """
 import argparse, json, subprocess, sys, tempfile
 from fractions import Fraction
@@ -57,6 +63,120 @@ def _venc():
     return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16"]
 
 
+def see_through(f):
+    """The browser saves a frame the graphics cover completely without its transparency. ffmpeg restarts the overlay when
+    the format changes halfway and the graphics slip or vanish for a few frames, so every frame is kept in one format."""
+    with open(f, "rb") as h:
+        if h.read(26)[25] == 6:                 # already red, green, blue and transparency
+            return
+    from PIL import Image
+    im = Image.open(f).convert("RGBA")
+    im.save(f, compress_level=1)
+
+
+def _plate_frames(video, dst, step, fps):
+    """The video's frames as 1080x1920 JPEGs (every <step>th frame), for whole-frame pages."""
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in dst.glob("p_*.jpg"):
+        f.unlink()
+    vf = "scale=1080:1920:in_range=tv:in_color_matrix=bt709:out_range=pc:out_color_matrix=bt601:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuvj444p"
+    if step > 1:
+        vf = f"select='not(mod(n\\,{step}))',{vf}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", vf, "-fps_mode", "passthrough",
+                    "-q:v", "2", "-start_number", "0", str(dst / "p_%05d.jpg")], check=True)
+    return sorted(dst.glob("p_*.jpg"))
+
+
+def _matte_setup(pg, a, html, fps):
+    """Speaker cutouts for text behind the head (DATA.matte spans). Returns (dir, set of source frames) or None."""
+    spans = pg.evaluate("(window.DATA_MATTE||[])")
+    if not spans:
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import matte
+    ok, why = matte.available()
+    if not ok:
+        print(json.dumps({"warning": f"text-behind-the-head skipped: {why}; that text is drawn in front"}))
+        return None
+    v = Path(a.video).stat()                    # a new cut of the short gets fresh cutouts
+    d = Path(html).parent / "matte" / f"{Path(a.video).stem}_{v.st_size}_{int(v.st_mtime)}"
+    return d, [(int(s0 * float(fps)), int(s1 * float(fps)) + 1) for s0, s1 in spans], matte
+
+
+def _fg_for(m, n, step):
+    """The cutout for source frame n, making it if needed, or None outside the matte spans."""
+    if not m:
+        return None
+    d, spans, matte = m
+    for f0, f1 in spans:
+        if f0 <= n <= f1:
+            p = d / f"m_{n:05d}.png"
+            if not p.exists():
+                matte.cutouts(_fg_for.video, d, f0 - f0 % step, f1, step, keep=[n])
+            return p if p.exists() else None
+    return None
+
+
+def render_plate(pg, browser, a, html, out, W, H, fps, dur):
+    """Whole-frame page (window.NEEDS_PLATE): feed each video frame, set the time, save the finished frame."""
+    _fg_for.video = a.video
+    m = _matte_setup(pg, a, html, fps)
+    if a.mode == "preview":
+        for t in a.times:
+            bg = Path(tempfile.gettempdir()) / f"sfs_plate_{t:.3f}.png"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(a.video), "-frames:v", "1",
+                            "-vf", "scale=1080:1920", str(bg)], check=True)
+            pg.evaluate("(src)=>window.setPlate(src)", bg.as_uri())
+            n = int(round(t * float(fps)))
+            if m and any(f0 <= n <= f1 for f0, f1 in m[1]):
+                m[2].cutouts(a.video, m[0], n, n, 1)
+            fg = _fg_for(m, n, 1)
+            pg.evaluate("(src)=>window.setFg(src)", fg.as_uri() if fg else "")
+            pg.evaluate(f"setTime({t})")
+            pg.screenshot(path=str(out / f"preview_{t:06.3f}.png"))
+        print(f"previews -> {out}")
+        return 0
+    draft = a.mode == "draft"
+    step = 2 if draft else 1
+    if draft:
+        pg.close(); pg = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=0.5)
+        pg.goto(html.as_uri()); pg.wait_for_timeout(400)
+        try:
+            pg.wait_for_function("window.FONTS_READY===true", timeout=8000)
+        except Exception:
+            pass
+    work = html.parent / ("plate_draft" if draft else "plate_final")
+    seq = out if a.mode == "frames" else work / "seq"
+    seq.mkdir(parents=True, exist_ok=True)
+    for f in seq.glob("f_*.jpg"):
+        f.unlink()
+    frames = _plate_frames(a.video, work / "src", step, fps)
+    for k, fr in enumerate(frames):
+        t = float(k * step / fps)
+        pg.evaluate("(src)=>window.setPlate(src)", fr.as_uri())
+        fg = _fg_for(m, k * step, step)
+        pg.evaluate("(src)=>window.setFg(src)", fg.as_uri() if fg else "")
+        pg.evaluate(f"setTime({t})")
+        pg.screenshot(path=str(seq / f"f_{k:05d}.jpg"), type="jpeg", quality=93)
+    rate = fps / step
+    rate_s = f"{rate.numerator}/{rate.denominator}"
+    print(json.dumps({"frames": len(frames), "fps": f"{fps.numerator}/{fps.denominator}", "size": f"{W}x{H}",
+                      "out": str(seq), "mode": a.mode, "whole_frame": True}))
+    if a.mode == "frames":
+        import shutil
+        shutil.rmtree(work / "src", ignore_errors=True)
+        return 0
+    dst = out / ("MOGRAPH_draft.mp4" if draft else f"{a.name}_MOGRAPH.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", rate_s, "-i", str(seq / "f_%05d.jpg"),
+                    "-i", str(a.video), "-map", "0:v", "-map", "1:a?", "-vf", "format=yuv420p", *_venc(),
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(dst)], check=True)
+    print(json.dumps({"draft" if draft else "mp4": str(dst),
+                      **({} if draft else {"mov": None, "note": "whole-frame page: no transparent MOV"})}))
+    import shutil
+    shutil.rmtree(work / "src", ignore_errors=True)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["preview", "frames", "draft", "final"])
@@ -79,6 +199,15 @@ def main():
         b = browser.launch(p, args=["--allow-file-access-from-files"])
         pg = b.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=scale)
         pg.goto(html.as_uri()); pg.wait_for_timeout(400)
+        plate = bool(pg.evaluate("!!window.NEEDS_PLATE"))
+        if plate:
+            try:
+                pg.wait_for_function("window.FONTS_READY===true", timeout=8000)
+            except Exception:
+                pass
+            b_ret = render_plate(pg, b, a, html, out, W, H, fps, dur)
+            b.close()
+            return b_ret
         if a.mode == "preview":
             for t in a.times:
                 bg = Path(tempfile.gettempdir()) / f"sfs_bg_{t:.3f}.png"
@@ -108,7 +237,7 @@ def main():
             k = 0
             for i in range(0, n, step):
                 pg.evaluate(f"setTime({float(i / fps)})")
-                pg.screenshot(path=str(seq / f"f_{k:05d}.png"), omit_background=True); k += 1
+                pg.screenshot(path=str(seq / f"f_{k:05d}.png"), omit_background=True); see_through(seq / f"f_{k:05d}.png"); k += 1
             print(json.dumps({"frames": k, "fps": f"{fps.numerator}/{fps.denominator}",
                               "size": f"{W}x{H}", "out": str(seq), "mode": a.mode}))
             b.close()

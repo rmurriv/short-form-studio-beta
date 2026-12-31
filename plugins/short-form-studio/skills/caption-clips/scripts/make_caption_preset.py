@@ -94,6 +94,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--font", default="auto")
     ap.add_argument("--size", type=float, default=93, help="font size at 1080x1920")
+    ap.add_argument("--key-size", type=float, default=0, help="size of a key phrase at 1080x1920 (default: 1.3 x --size)")
     ap.add_argument("--y", type=float, default=56, help="caption centre, %% of frame height from top")
     ap.add_argument("--max-words", type=int, default=3)
     ap.add_argument("--max-chars", type=int, default=14)
@@ -106,6 +107,12 @@ def main():
     ap.add_argument("--case", default="normal", choices=["normal", "lower", "upper"],
                     help="normal: sentence case as written, with commas and question marks; lower: the old "
                          "all-lower-case look; upper: capitals")
+    ap.add_argument("--max-lines", type=int, default=0,
+                    help="1: a caption is always one line; longer ones become two captions. 0: a long line may wrap")
+    ap.add_argument("--max-width", type=int, default=0,
+                    help="widest a one-line caption may be, px at 1080 wide (0: the area the apps keep clear)")
+    ap.add_argument("--placement", default="",
+                    help='where captions sit; one starting with "fixed" is never moved off its height')
     ap.add_argument("--keyword-glow", default="true", choices=["true", "false"],
                     help="blur-glide: a soft glow on key phrases")
     ap.add_argument("--entry", default=None, choices=["up", "down", "none"],
@@ -158,6 +165,7 @@ def main():
     scale = 2 if a.canvas == "4k" else 1
     P["video"] = {"width": 1080 * scale, "height": 1920 * scale}
     P["font_size_px"] = round(a.size * scale)      # sizes are given at 1080x1920
+    P["sizes"] = {**P.get("sizes", {}), "key": round(100 * (a.key_size or a.size * 1.3) / a.size)}
     P["layout"]["y_percent_from_top"] = a.y
     P["layout"]["max_words_per_screen"] = a.max_words
     P["layout"]["max_chars_per_line"] = a.max_chars
@@ -167,6 +175,12 @@ def main():
     P["animation"]["reveal"] = a.reveal
     P["animation"].update({"motion": a.motion, "entry_blur_px": a.entry_blur, "keyword_glow": a.keyword_glow == "true"})
     P["layout"]["case"] = a.case
+    if a.max_lines:
+        P["layout"]["max_lines"] = a.max_lines
+    if a.max_width:
+        P["layout"]["max_width_px"] = a.max_width
+    if a.placement:
+        P["layout"]["fixed"] = a.placement.lower().startswith("fixed")
     if a.letter_spacing:
         P["letter_spacing_em"] = a.letter_spacing
     P["name"] = "studio"

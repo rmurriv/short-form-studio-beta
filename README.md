@@ -1,4 +1,4 @@
-# Short-Form Studio Beta 1
+# Short-Form Studio Beta 3
 
 Turn a video from your phone into a finished vertical short (Instagram Reels, TikTok, YouTube Shorts) with
 captions and simple graphics, just by chatting with Claude. No editing skills needed.
@@ -13,5 +13,21 @@ What's here:
 - `plugins/short-form-studio`: the editor itself.
 
 Nothing is ever posted for you. Finished videos come back to you in the chat.
+
+## New in Beta 3 (editor version 3.0.1)
+- iPhone HDR videos keep their natural colour instead of turning grey.
+- Every caption, card and zoom moves smoothly, and Claude checks that before you see the video.
+- Captions keep up with fast talkers, and videos open straight on your voice.
+- Footage problems, such as black frames or sound that cancels out on phones, are caught before editing.
+
+## About Remotion (optional)
+Everything works without it. Remotion is a separate tool made by another company, for extra graphics such as animated app
+screens. It's only added if you say yes. It has its own licence: free for people and companies of up to 3, paid for larger
+companies ([remotion.dev/license](https://www.remotion.dev/license)). You're responsible for checking that you may use it and
+for following its terms. Short-Form Studio isn't connected to Remotion and isn't responsible for it or for how it's used.
+
+## Beta software
+This is a test version, provided as is and without any warranty. Keep your original videos, and check each finished
+video before you post it.
 
 MIT licensed; see `LICENSE` and `CREDITS.md`.

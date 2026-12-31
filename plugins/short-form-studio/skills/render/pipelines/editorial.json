@@ -1,0 +1,5 @@
+{
+  "name": "editorial",
+  "description": "Short-Form Studio local route with the Editorial Light preset: cut -> reframe -> grade -> editorial (motion/editorial_light.py page draws the whole frame: full / split / canvas layouts, graphics AND pill captions; no html = clean short without captions, for content approval) -> mix -> sfx (graphics sounds from ui_sounds.py; no cues = pass-through) -> leadfix. No captions stage: the page draws them.",
+  "stages": ["cut", "reframe", "grade", "editorial", "mix", "sfx", "leadfix"]
+}

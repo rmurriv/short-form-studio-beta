@@ -186,8 +186,8 @@ def main():
                    "why_it_matters": "Default caption font. Inter Bold ships with the workflow as the fallback.",
                    "fix_command": None, "user_must_do_it": False})
 
-    # Remotion: richer graphics (animated app screens, charts). Installed with everything else on a new computer; every
-    # other part works without it.
+    # Remotion: richer graphics (animated app screens, charts). Offered as its own question,
+    # with the notice in SKILL.md Step 0; every other part works without it.
     rem = HOME / "remotion"
     if not (rem / "declined").exists():
         node = False
@@ -201,7 +201,8 @@ def main():
         report.append(item("remotion", cli.exists() and skills.exists(),
                            "Remotion and its Claude skills (about 240 MB, from remotion.dev)",
                            "Animated app screens, switches, charts and diagrams on the spoken words. Remotion is a separate "
-                           "tool with its own licence: free for people and companies of up to 3, paid for larger companies.",
+                           "tool from another company with its own licence: free for people and companies of up to 3, paid for larger "
+                           "companies. Using it, and checking the licence fits, is the user's own responsibility.",
                            f'"{VPY}" "{PLUGIN_ROOT}/skills/short-form-studio/motion/remotion.py" setup', optional=True))
 
     if drive:

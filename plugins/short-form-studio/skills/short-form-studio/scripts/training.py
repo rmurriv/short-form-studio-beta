@@ -184,6 +184,10 @@ def cmd_log(a):
          "direction": a.direction or "", "changes": [parse_change(c) for c in a.change or []],
          "shown": str(Path(a.shown).expanduser().resolve()) if a.shown else None}
     e["topic"] = topic_of(e)
+    taken, n = {x["id"] for x in read_jsonl("log.jsonl")}, 0
+    while e["id"] in taken:              # the same words logged twice in one second
+        n += 1
+        e["id"] = hashlib.sha1(f"{now}{a.said}{a.topic}{a.rule}{n}".encode()).hexdigest()[:8]
     append("log.jsonl", e)
     print(json.dumps(saved({"logged": e["id"], "pattern": pattern_id(e["area"], e["topic"])})))
 

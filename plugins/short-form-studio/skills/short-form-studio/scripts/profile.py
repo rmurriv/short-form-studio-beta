@@ -37,13 +37,20 @@ Fields (all optional; dotted paths for --set; values are JSON when they parse, e
   framing                    tracking | fixed
   captions.font|size|y|max_words|max_chars|entry|color|reveal (cue | word)
   captions.entry_motion      blur-glide | none   captions.entry_blur_px, letter_spacing_em, case (normal|lower|upper)
+  graphics.key_phrases.size  a key phrase's size, px at 1080 (director_template.py --key); left out = 1.3 x captions.size
+  captions.max_lines|max_width_px   1 = one line on screen at a time, no wider than this (px at 1080)
+  captions.placement         "fixed: …" = never moved, whatever the framing; anything else follows the framing
   grade.profile|look|strength
   music                      "" or an absolute path
   graphics.route             local | higgsfield | none          graphics.frequency  key-beats | every-beat
+  graphics.flat_backgrounds  true = plain colour behind Explainer scenes (their style is flat)
   broll.moments_per_short    "1-2"   broll.model  seedance-2.5   broll.resolution  480p | 720p | 1080p
-  sfx.enabled                true | false
+  sfx.enabled                true | false     sfx.when  every-animation | entrances-only     sfx.gain_db  -6 | -14
   speakers                   {"<label>": "<name>"}, brand_person: "<name>"
   posting.cadence|times|accounts
+  copy.audience|offer|goal|cta   the client's wording: who watches, what they sell, engage | lead, the exact call to action
+                             (references/onscreen_copy.md). One client's own: refused in `default`. A kit holding only
+                             these is not a saved style yet, and `show` says so.
 """
 import argparse, json, os, re, sys
 from datetime import datetime, timezone
@@ -52,11 +59,13 @@ from pathlib import Path
 SECRET = re.compile(r"(pass(word)?|token|secret|api[_-]?key|cookie|credential|auth)", re.I)
 UNLOCK_AFTER = 5
 DEFAULT = "default"
+WORDING = ("audience", "offer", "goal", "cta")
 SHIPPED_DEFAULT = Path(__file__).resolve().parents[1] / "references" / "default-profile.json"
-CAPTION_ARGS = [("font", "--font"), ("size", "--size"), ("y", "--y"), ("max_words", "--max-words"),
+CAPTION_ARGS = [("font", "--font"), ("size", "--size"), ("key_size", "--key-size"), ("y", "--y"), ("max_words", "--max-words"),
                 ("max_chars", "--max-chars"), ("entry", "--entry"), ("color", "--color"), ("reveal", "--reveal"),
                 ("entry_motion", "--motion"), ("entry_blur_px", "--entry-blur"), ("letter_spacing_em", "--letter-spacing"),
-                ("case", "--case"), ("keyword_glow", "--keyword-glow")]
+                ("case", "--case"), ("keyword_glow", "--keyword-glow"), ("max_lines", "--max-lines"),
+                ("max_width_px", "--max-width")]
 
 
 def home() -> Path:
@@ -86,6 +95,16 @@ def defaults() -> dict:
     return merge(base, load(DEFAULT) or {})
 
 
+def has_style(kit) -> bool:
+    """A kit with only the client's wording or the speakers' names says nothing about how their shorts look."""
+    return any(not k.startswith("_") and k not in ("copy", "speakers") for k in kit or {})
+
+
+def wording(client: str) -> dict:
+    """The client's own audience, offer, goal and call to action. Never the default's: they belong to one client."""
+    return {} if is_default(client) else dict((load(client) or {}).get("copy") or {})
+
+
 def is_default(client: str) -> bool:
     return slug(client) == DEFAULT
 
@@ -97,7 +116,7 @@ def effective(client: str):
     kit = load(client)
     if kit is None:
         return None
-    return {**merge(defaults(), kit), "_based_on": DEFAULT}
+    return {**merge({k: v for k, v in defaults().items() if k != "copy"}, kit), "_based_on": DEFAULT}
 
 
 def parse_value(v: str):
@@ -186,7 +205,10 @@ def describe(p: dict) -> str:
         ("Posting", p.get("posting") and p["posting"].get("cadence")),
         ("Approved shorts", p.get("_approved_shorts")),
     ]
-    lines += [f"  {k}: {v}" for k, v in pairs if v]
+    copy = p.get("copy") or {}
+    words = [("Audience", copy.get("audience")), ("Offer", copy.get("offer")), ("Goal", copy.get("goal")),
+             ("Call to action", copy.get("cta") or ("none on screen" if copy else None))]
+    lines += [f"  {k}: {v}" for k, v in pairs if v] + [f"  {k}: {v}" for k, v in words if v]
     return "\n".join(lines)
 
 
@@ -213,9 +235,9 @@ def main():
 
     if a.cmd == "unlocked":
         n = (cur or {}).get("_approved_shorts", 0)
-        ok = cur is not None and n >= UNLOCK_AFTER
+        ok = has_style(cur) and n >= UNLOCK_AFTER
         print(json.dumps({"unlocked": ok, "approved_shorts": n, "needed": UNLOCK_AFTER,
-                          "why": "" if ok else ("no saved profile yet" if cur is None else
+                          "why": "" if ok else ("no saved profile yet" if not has_style(cur) else
                                                 f"{UNLOCK_AFTER - n} more approved short(s) first")}))
         sys.exit(0 if ok else 1)
     if a.cmd in ("load", "show", "caption-args") and eff is None or a.cmd == "approved" and cur is None:
@@ -223,6 +245,10 @@ def main():
         sys.exit(3)
     if a.cmd == "load":
         print(json.dumps(cur if a.raw and not is_default(a.client) else eff, indent=2))
+    elif a.cmd == "show" and not is_default(a.client) and not has_style(cur):
+        print(f"NO SAVED STYLE YET for {cur.get('_client', a.client)}: only their wording is saved. Ask the style settings and make a "
+              "test short, as for a new client (never \"Same as last time?\").")
+        print("\n".join(x for x in describe({**cur, "_client": cur.get("_client", a.client)}).splitlines()[1:]))
     elif a.cmd == "show":
         print(describe(eff))
         if not is_default(a.client):
@@ -233,9 +259,13 @@ def main():
         own = (cur or {}).get("captions", {}) if not is_default(a.client) else {}
         if "entry" in own and "entry_motion" not in own:     # a kit that chose its own entrance keeps it
             c["entry_motion"] = "none"
+        key = (eff.get("graphics", {}).get("key_phrases") or {})
+        if isinstance(key, dict) and key.get("size"):
+            c.setdefault("key_size", key["size"])
         fmt = lambda v: json.dumps(v) if isinstance(v, bool) or isinstance(v, str) and " " in v else v
         print(" ".join(f"{flag} {fmt(c[k])}"
-                       for k, flag in CAPTION_ARGS if k in c))
+                       for k, flag in CAPTION_ARGS if k in c)
+              + (" --placement fixed" if str(c.get("placement", "")).lower().startswith("fixed") else ""))
     elif a.cmd == "approved":
         if not a.n or a.n < 1:
             sys.exit("Give how many shorts were approved, e.g. `profile.py approved Acme 4`.")
@@ -247,6 +277,8 @@ def main():
         print(json.dumps([{"field": k, "saved": o, "new": n} for k, o, n in diff], indent=2))
     elif a.cmd == "save":
         new = answers_from(a)
+        if is_default(a.client) and any((new.get("copy") or {}).get(k) for k in WORDING):
+            sys.exit("An audience, offer, goal or call to action belongs to one client: save it in their profile, not in the default.")
         diff = changes(eff or defaults(), new)    # what actually changes for this client
         out = merge(cur or {}, new)               # only the kit is written; the default stays shared
         out.update({"_client": a.client, "_version": 1,

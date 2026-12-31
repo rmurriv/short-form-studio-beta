@@ -49,7 +49,9 @@ WORDS = {"broll": "B-roll", "graphics": "motion graphics", "captions": "captions
          "sfx": "sound effects", "ending": "the ending", "framing": "framing", "picks": "clip picks",
          "label": "labels", "other": "other"}
 THEME_VARS = ("--font", "--card-bg", "--card-radius", "--card-border", "--card-shadow", "--ink", "--muted",
-              "--accent", "--accent-soft", "--label", "--good", "--good-soft", "--card-top")
+              "--accent", "--accent-soft", "--label", "--good", "--good-soft", "--card-top",
+              # Editorial Light (motion/editorial_light.html)
+              "--serif", "--canvas", "--grid", "--accent-glow", "--glass", "--glass-line", "--cap-bg", "--radius")
 
 
 def path(client) -> Path:
@@ -185,6 +187,7 @@ def cmd_style_save(a):
         sys.exit("No THEME block (:root { --… }) found in that page.")
     m = re.search(r'font-size:(\d+)px;font-weight:700;margin-top:10px;opacity:0', page)
     style = {"theme": theme, "line_px": int(m.group(1)) if m else None, "sounds_kit": a.sounds_kit,
+             "preset": "editorial-light" if "window.NEEDS_PLATE" in page else "cards",
              "from": str(Path(a.html).resolve()), "_saved": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     cur = profile.load(a.client) or {}
     keep_refs = cur.get("graphics", {}).get("style", {}).get("references", [])

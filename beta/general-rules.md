@@ -1,4 +1,4 @@
-# General rules (Short-Form Studio Beta 1)
+# General rules (Short-Form Studio Beta 3)
 
 These rules were learned from real editing sessions and apply to every beta video, on top of the editor's
 universal default profile. A tester's own request always wins over a rule here.

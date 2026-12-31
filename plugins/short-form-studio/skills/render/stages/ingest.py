@@ -32,7 +32,7 @@ _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.2.1"  # 1.2.1: joins cut picture and sound on the same frame numbers (no drift). 1.2.0: segments (snappy pacing, from scripts/tighten.py). 1.1.0: keep_to (exact end from the short's own word timings)
+VERSION = "1.3.0"  # 1.3.0: black frames at the end of the clip are left out. 1.2.1: joins cut picture and sound on the same frame numbers (no drift). 1.2.0: segments (snappy pacing, from scripts/tighten.py). 1.1.0: keep_to (exact end from the short's own word timings)
 
 
 def _mono(src, t_lo, dur, sr=16000):
@@ -58,6 +58,15 @@ def first_pause(src, t_from, t_to, min_gap=0.08, sr=16000, win=0.01):
         if run_len >= need:
             return t_from + (i - need + 1) * win
     return None
+
+
+def black_tail(clip, dur):
+    """Seconds of black at the very end of the clip (some exports finish on a black frame)."""
+    import importlib.util
+    f = Path(__file__).resolve().parents[2] / "short-form-studio" / "scripts" / "footage_check.py"
+    sp = importlib.util.spec_from_file_location("sfs_footage", f)
+    F = importlib.util.module_from_spec(sp); sp.loader.exec_module(F)
+    return F.black_ends(clip, dur)[1]
 
 
 def _rate(clip):
@@ -125,7 +134,16 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         else:
             end_info = {"applied": False, "reason": "no pause found after the last word; kept the full clip"}
 
+    black = black_tail(clip, dur)
+    limit = dur - black
+    if black and keep_to > limit:
+        keep_to = limit
+        end_info = {**end_info, "applied": True, "kept_to": round(keep_to, 3), "black_left_out_s": black}
     segs = config.get("segments")
+    if segs and black:
+        segs = [[a, min(b, limit)] for a, b in segs if a < limit]
+    elif black and keep_to == limit:           # a copied stream can keep a few frames past the end: cut this one exactly
+        segs = [[0.0, limit]]
     if segs:
         return _join(clip, segs, fps, meta, out_path)
 

@@ -89,7 +89,7 @@ def _dep_hash() -> str:
             h.update(b"missing")
     return h.hexdigest()[:8]
 
-VERSION = "2.5.0+" + _dep_hash()  # 2.4.0: GEN (audio-only, cached) / BURN (pixels) split — pixel-only
+VERSION = "2.6.0+" + _dep_hash()  # 2.4.0: GEN (audio-only, cached) / BURN (pixels) split — pixel-only
                                   # revisions reuse the styled caption file, skipping the ~40-80s director.
 
 
@@ -171,6 +171,11 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     preset = config.get("preset")
     no_layout = bool(config.get("no_layout"))
     layout_file = None
+    if config.get("layout"):               # one height per shot, written by speakers.py caption-height
+        f = Path(config["layout"])
+        layout_file = f if f.is_absolute() else Path(project) / f
+        if not layout_file.is_file():
+            raise FileNotFoundError(f"captions.layout is missing: {layout_file} (run speakers.py caption-height again)")
     reframe_cfg = ((manifest or {}).get("stages") or {}).get("reframe") or {}
     split_segments = ((reframe_cfg.get("split") or {}).get("segments")) or []
     split_set = set(split_segments)
@@ -203,7 +208,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             else:
                 print("  ↳ split-screen → captions ride the SEAM (spice.json @50%)", flush=True)
             preset = str(SEAM_PRESET)
-            no_layout = True
+            no_layout, layout_file = True, None
 
     # ── BURN (pixel-dependent): layout on the framed video + generate_spice --burn, reusing gendir. ──
     burn_cmd = [sys.executable, str(SPICE_CAPTION), str(prior), str(out_path),

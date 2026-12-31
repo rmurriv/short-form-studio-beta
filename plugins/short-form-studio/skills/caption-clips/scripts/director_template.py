@@ -2,12 +2,14 @@
 """Short-Form Studio: start a caption 'director' (per-word styling) bound to a normalized transcript.
 
   director_template.py <spice_norm.json> --out director_stream.json [--strong 3,12] [--emphasis 29] [--payoff 43,44]
-                       [--words words_cut.json] [--break-after 7,19]
+                       [--words words_cut.json] [--break-after 7,19] [--key 21,22,23]
 
 Every word starts at the base weight. List word indexes (from spice_norm.json) to emphasise:
   --strong   = a little heavier (stressed words)
   --emphasis = heavier still (key words, numbers)
   --payoff   = the heaviest (the one punch word / the payoff)
+  --key      = a key phrase: its words in a row stand alone, heaviest and bigger (the preset's key size:
+               make_caption_preset.py --key-size). 2-4 per short.
 --words (recommended): the timed, PUNCTUATED words the captions came from (words_cut.json). spice_format
   drops full stops, so the caption engine could only see sentence ends as pauses — and tight pacing cuts
   those pauses below its 0.35 s threshold, merging the end of one sentence with the start of the next
@@ -20,7 +22,7 @@ from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("norm"); ap.add_argument("--out", required=True)
-for k in ("strong", "emphasis", "payoff", "italic", "break-after"):
+for k in ("strong", "emphasis", "payoff", "italic", "break-after", "key"):
     ap.add_argument(f"--{k}", default="")
 ap.add_argument("--words", default="", help="punctuated timed words (words_cut.json) -> auto sentence breaks")
 a = ap.parse_args()
@@ -36,6 +38,10 @@ for i in idx(a.italic):
 for i in range(len(words)):
     styles.setdefault(str(i), {"w": "base", "c": "speaker"})
 breaks = idx(a.break_after)
+key = idx(a.key)
+for i in key:
+    styles[str(i)] = {"c": "speaker", **styles[str(i)], "w": "payoff", "s": "key"}
+    breaks |= {k for k, other in ((i - 1, i - 1), (i, i + 1)) if k >= 0 and other not in key}
 if a.words:
     src = json.loads(Path(a.words).read_text())
     src = src["words"] if isinstance(src, dict) else src

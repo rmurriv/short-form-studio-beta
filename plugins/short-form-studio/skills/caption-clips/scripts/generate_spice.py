@@ -222,6 +222,47 @@ BUTTONS_Y, BUTTONS_HALF, EDGE_HALF, MIN_FIT = (960, 1538), 344, 486, 80
 SLIDE_MIN = 50              # a key phrase with less room than this beside it comes from above instead
 
 
+def one_line(chunks, width_of, limit):
+    """Captions that fit on one line: a caption wider than limit px becomes two, cut where both halves are most even.
+    Two or three words that are only a little too wide stay together (they are drawn slightly smaller), so no word is
+    left alone. width_of(list of captions) -> px each."""
+    done, todo = [], list(chunks)
+    while todo:
+        widths, again = width_of(todo), []
+        for ch, w in zip(todo, widths):
+            if w <= limit or len(ch) < 2 or (len(ch) < 4 and w * SQUEEZE <= limit):
+                done.append(ch); continue
+            cuts = range(2, len(ch) - 1) if len(ch) >= 4 else range(1, len(ch))
+            k = min(cuts, key=lambda k: max(width_of([ch[:k], ch[k:]])))
+            again += [ch[:k], ch[k:]]
+        todo = again
+    return sorted(done)
+
+
+LATE_MAX = 0.12             # a caption may come in this long after its first word, never more
+
+
+def no_flash(chunks, starts, min_dur, joins, fits):
+    """A caption gone in a blink ("there's") would hold the next one back past its own first word. It takes the next
+    word along instead ("there's nothing" / "to sell"), or the whole next caption when that is one or two words.
+    joins(i) = word i may share a caption with the word before it; fits(caption) = it is short enough."""
+    out = [list(c) for c in chunks]
+    k = 0
+    while k < len(out) - 1:
+        a, b = out[k], out[k + 1]
+        if starts(b[0]) - starts(a[0]) < min_dur - LATE_MAX and joins(b[0]):
+            take = next((n for n in ((len(b),) if len(b) < 3 else ()) + ((1,) if len(b) > 2 else ()) if fits(a + b[:n])), 0)
+            if take:
+                out[k], out[k + 1] = a + b[:take], b[take:]
+                if not out[k + 1]:
+                    del out[k + 1]
+        k += 1
+    return out
+
+
+SQUEEZE = 0.8               # the smallest a one-line caption is drawn to keep its words together
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("transcript", type=Path, help="Word-level transcript JSON (punctuated first!)")
@@ -382,6 +423,31 @@ def main() -> int:
             merged[1] = merged[0] + merged[1]; merged = merged[1:]
         chunks = merged
 
+    ONE_LINE = P["layout"].get("max_lines") == 1
+    if ONE_LINE:
+        fs, w1080 = P.get("font_size_px", 150), P["video"]["width"] / 1080
+        y = P["layout"]["y_percent_from_top"] * 19.2
+        beside = BUTTONS_Y[0] < y + 60 and y - 60 < BUTTONS_Y[1]
+        line_max = min(float(P["layout"].get("max_width_px") or 9999), 2 * (BUTTONS_HALF if beside or a.layout else EDGE_HALF)) * w1080
+        fam = weights.get(default_weight, "Montserrat Regular")
+        sp = fs * float(P.get("letter_spacing_em") or 0)
+        mini = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {P['video']['width']}\nPlayResY: {P['video']['height']}\nWrapStyle: 0\n\n"
+                "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Spacing, BorderStyle, "
+                f"Outline, Shadow, Alignment\nStyle: the reference editor,{fam},{fs},&H00FFFFFF,&H00FFFFFF,&H0,"
+                f"{-1 if P.get('bold') else 0},{sp:.3f},1,0,0,5\n\n[Events]\n"
+                "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+        gap1 = f"{{\\fsp{fs * .05:.1f}}} " if sp < 0 else " "
+        fdir1 = str((SKILL / P["fonts_dir"]).resolve()).replace("\\", "/").replace(":", r"\:")
+
+        def widths(chs):
+            rich = [gap1.join(f"{{\\fn{weights.get(weight_of(i), fam)}\\fsp{sp:.3f}}}" + disp(words[i]["word"]) for i in ch) for ch in chs]
+            wide = measured_widths(rich, mini, P["video"]["width"], fdir1) or \
+                [line_width_px(" ".join(disp(words[i]["word"]) for i in ch), int(fs)) for ch in chs]
+            return [w * (size_of(ch[0]) / 100 if all(spec(i).get("s") == "key" for i in ch) else 1) for w, ch in zip(wide, chs)]
+        before = len(chunks)
+        chunks = one_line(chunks, widths, line_max)
+        print(f"one line at a time: {before} captions -> {len(chunks)}, none wider than {line_max / w1080:.0f} px")
+
     # --- timing: function-word onset-correction + min-duration + zero-gap ---
     T = P.get("timing", {})
     MIN_DUR = a.min_cue_dur if a.min_cue_dur is not None else float(T.get("min_cue_dur", 0.40))
@@ -395,6 +461,12 @@ def main() -> int:
             return max(s, e - exp)
         return s
 
+    slack = MAXC + (0 if STRICT_CHUNKS else 7)
+    chunks = no_flash(chunks, eff_onset, MIN_DUR,
+                      lambda i: not (spec(i - 1).get("break_after") or words[i - 1]["word"].rstrip().endswith((".", "?", "!", ","))
+                                     or voice_of(i) != voice_of(i - 1)
+                                     or float(words[i]["start"]) - float(words[i - 1]["end"]) > PAUSE_SPLIT),
+                      lambda ch: len(ch) <= MAXW and chunk_chars(ch) <= slack and (not ONE_LINE or widths([ch])[0] * SQUEEZE <= line_max))
     starts = [eff_onset(ch[0]) for ch in chunks]
 
     # --- render ---
@@ -553,12 +625,13 @@ def main() -> int:
     beside = any(BUTTONS_Y[0] * H / 1920 < y + FS / 2 and y - FS / 2 < BUTTONS_Y[1] * H / 1920 for y in ys)
     room = 2 * (BUTTONS_HALF if beside else EDGE_HALF) * W / 1080 if portrait else None
     side = max(80, int((W - room) / 2)) if room else 80
+    cap_room = min(room or W, float(P["layout"].get("max_width_px") or 9999) * W / 1080) if ONE_LINE else room
 
     hdr = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
 PlayResY: {H}
-WrapStyle: 0
+WrapStyle: {2 if ONE_LINE else 0}
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
@@ -578,7 +651,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                           f"\\fax{fax if italic[i] else 0}}}" + (f'"{disp(words[i]["word"])}"' if q[i] else disp(words[i]["word"]))
                           for i in ch) for ch in chunks]
         wide = measured_widths(flat, hdr, W, str((SKILL / P["fonts_dir"]).resolve()).replace("\\", "/").replace(":", r"\:"))
-        fit = {k: int(97 * room / w) for k, w in enumerate(wide or []) if w}
+        fit = {k: int((100 if ONE_LINE else 97) * cap_room / w) for k, w in enumerate(wide or []) if w}
 
     # --- caption bubble (Brand testimonial style): translucent rounded bg behind each cue ---
     # Gated on preset["bubble"]; absent => no change to any other brand's spice render.
@@ -606,7 +679,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # ASR can timestamp a later phrase before the preceding one. Advance the
         # next start even in that case; extending only this end stacks both cues.
         if ci + 1 < len(chunks):
-            starts[ci + 1] = round(max(starts[ci + 1], st + max(MIN_DUR, 0.01)), 2)
+            hold = min(MIN_DUR, max(0.0, starts[ci + 1] - st) + LATE_MAX)      # on screen long enough, but never late on the voice
+            starts[ci + 1] = round(max(starts[ci + 1], st + max(hold, 0.01)), 2)
             en = starts[ci + 1]
         else:
             en = max(float(words[ch[-1]]["end"]) + 0.30, st + max(MIN_DUR, 0.01))
@@ -621,6 +695,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         _ws = [size_of(i) for i in ch]
         if solo:
             cue_sz = _ws[0]                                    # (a) single-word caption -> keep its bump
+        elif all(spec(i).get("s") == "key" for i in ch):
+            cue_sz = _ws[0]                                    # a key phrase has its own size, numbers or not
         elif any(is_number(words[i]["word"]) for i in ch):
             cue_sz = int(sizes.get("strong", 150))             # (b) money/number line -> bump the WHOLE line
         elif len(set(_ws)) == 1 and _ws[0] != 100:
@@ -639,7 +715,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # SOCIAL SAFE AREA: shrink a line that would run under the buttons; one that would get too small (a whole
         # sentence) keeps its size and wraps inside the area instead.
         if fit.get(ci, 999) < cue_sz:
-            cue_sz = fit[ci] if fit[ci] >= MIN_FIT or solo else min(cue_sz, 100)
+            cue_sz = fit[ci] if fit[ci] >= MIN_FIT or solo or ONE_LINE else min(cue_sz, 100)
         # PER-CUE quotes (The reference editor 2026-06-04: "a quotation mark for each subtitle segment"):
         # each caption cue wraps its OWN quoted span in " ... ", so a multi-cue quote shows marks
         # on every segment — not just the first/last cue of the run.
