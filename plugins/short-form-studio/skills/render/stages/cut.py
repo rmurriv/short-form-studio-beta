@@ -61,7 +61,8 @@ try:
 except Exception:
     _snap = None
 
-VERSION = "1.8.0"  # 1.8.0: HDR footage (the iPhone default) is turned into normal colour here (_shared/hdr.py).
+VERSION = "1.8.2"  # 1.8.2: HDR colour tuned on real iPhone clips. 1.8.1: raw iPhone Dolby Vision clips no longer stop the cut (extra comma in the frame rate).
+                   # 1.8.0: HDR footage (the iPhone default) is turned into normal colour here (_shared/hdr.py).
                    # 1.7.0: the sound of neighbouring pieces overlaps by 20 ms at each join. Each piece's sound used to
                    #        end a little before its picture, so a noisy room dropped to silence at every cut.
                    # 1.6.0: "max_pause" shortens the pauses inside every segment, measured on the sound; "words"
@@ -88,7 +89,8 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     spec_path = resolve_path(config["spec"], project)
     spec = json.loads(spec_path.read_text())
     segments = spec["segments"]
-    source_rate = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(src_v)], text=True).split()[0]
+    source_rate = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(src_v)], text=True).split()[0].strip(",")
+    # .strip(","): raw iPhone Dolby Vision clips end the line with an extra comma ("30/1,").
     # .split()[0]: ffmpeg 8 lists a camera .mov's video track twice (again under "stream_groups" when it has a
     # timecode track), which made the rate "24000/1001\n\n24000/1001" and every segment encode fail.
 

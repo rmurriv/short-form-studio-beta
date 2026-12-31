@@ -23,13 +23,13 @@ if _SHARED not in sys.path:
 
 import hdr  # noqa: E402
 
-VERSION = "1.1.0"  # 1.1.0: HDR clips are turned into normal colour
+VERSION = "1.1.1"  # 1.1.1: raw iPhone clips, tuned HDR colour. 1.1.0: HDR clips are turned into normal colour
 W, H = 1080, 1920
 
 
 def _rate(video):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
-                        "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout.split()[0]
+                        "-of", "csv=p=0", str(video)], capture_output=True, text=True, check=True).stdout.split()[0].strip(",")
     n, d = r.split("/")
     return r, int(n) / int(d)
 

@@ -27,7 +27,7 @@ def ffprobe_fps(p: Path) -> float:
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
                           "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(p)],
                          capture_output=True, text=True, check=True)
-    num, den = out.stdout.split()[0].split("/")   # first line: ffmpeg 8 can list the track twice (stream groups)
+    num, den = out.stdout.split()[0].strip(",").split("/")   # first line: ffmpeg 8 can list the track twice (stream groups)
     return float(num) / float(den)
 
 
@@ -39,6 +39,7 @@ def count_frames(p) -> int:
     def _probe(flag, field):
         out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", flag,
                               "-show_entries", f"stream={field}", "-of", "csv=p=0", str(p)],
-                             capture_output=True, text=True, check=True).stdout.strip()
+                             capture_output=True, text=True, check=True).stdout.split()
+        out = out[0].strip(",") if out else ""      # iPhone Dolby Vision clips print "166,"
         return int(out) if out.isdigit() else 0
     return _probe("-count_packets", "nb_read_packets") or _probe("-count_frames", "nb_read_frames")

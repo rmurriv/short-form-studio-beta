@@ -31,7 +31,7 @@ done
 [ -z "$OUT" ] && OUT="${IN%.*}_9x16.mp4"
 
 # Source height -> choose output resolution
-SH=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$IN")
+SH=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of default=nw=1:nk=1 "$IN" | head -1)
 case "$RES" in
   4k)   OW=2160; OH=3840;;
   1080) OW=1080; OH=1920;;

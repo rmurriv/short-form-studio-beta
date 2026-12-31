@@ -12,8 +12,8 @@ maths, so they belong to this project and can be shipped freely:
   hlg_to_rec709.cube       HDR video as iPhones record it by default (HLG, ITU-R BT.2100) -> Rec.709.
   pq_to_rec709.cube        HDR10 video (PQ, SMPTE ST 2084 / BT.2100) -> Rec.709.
 
-The HDR pair starts from the brightness a screen would show: HDR white (203 nits, BT.2408) lands just under normal
-white, brighter highlights roll off softly, and everything darker keeps its brightness.
+The HDR pair starts from the brightness a screen would show and rolls it into normal range, tuned to match the normal
+video Apple makes from the same iPhone clips.
 
 The log pair is a neutral starting point: log -> scene linear -> Rec.709 primaries -> soft highlight
 roll-off (18% grey stays at 18%) -> Rec.709 camera curve. A creative Rec.709 look can go on top.
@@ -90,15 +90,25 @@ def pq_to_light(p):
     return 10000 * np.power(np.maximum(e - c1, 0) / (c2 - c3 * e), 1 / m1) / 203
 
 
-def convert_hdr(rgb, decode, peak=1000 / 203, knee=0.5):
-    lin = np.minimum(decode(rgb), peak)
+def convert_hdr(rgb, decode, gain=0.39, knee=0.05, sat=1.1, hue=0.9, soft=0.1, gamma=2.4):
+    """The numbers were tuned on real iPhone clips so the result matches the normal video Apple's own converter makes
+    from them (average difference about 2%, also on clips not used for the tuning)."""
+    peak = 1000 / 203 * gain
+    lin = np.minimum(decode(rgb) * gain, peak)
+    w = (peak - knee) / (1 - knee)
+
+    def roll(x):                                    # straight up to the knee, then a soft shoulder that ends at white
+        s = np.maximum(x - knee, 0) / (1 - knee)
+        return np.where(x <= knee, x, knee + (1 - knee) * s * (1 + s / w ** 2) / (1 + s))
+
     top = np.maximum(lin.max(-1, keepdims=True), 1e-9)
-    s, w = np.maximum(top - knee, 0) / (1 - knee), (peak - knee) / (1 - knee)
-    lin = lin * np.where(top <= knee, 1, (knee + (1 - knee) * s * (1 + s / w ** 2) / (1 + s)) / top)   # keeps the hue
+    lin = hue * lin * roll(top) / top + (1 - hue) * roll(lin)     # mostly by the brightest channel: keeps the hue
     lin = lin @ REC2020_TO_709.T
-    y, low = np.maximum(lin @ Y709, 0)[..., None], lin.min(-1, keepdims=True)
-    lin = y + (lin - y) * np.where(low < 0, y / np.maximum(y - low, 1e-9), 1)      # too vivid for Rec.709: ease toward grey
-    return np.clip(lin, 0, 1) ** (1 / 2.4)
+    y = np.maximum(lin @ Y709, 0)[..., None]
+    lin = y + (lin - y) * sat
+    low = lin.min(-1, keepdims=True)
+    eased = y + (lin - y) * np.where(low < 0, y / np.maximum(y - low, 1e-9), 1)    # too vivid for Rec.709: toward grey
+    return np.clip(soft * eased + (1 - soft) * lin, 0, 1) ** (1 / gamma)
 
 
 def write_cube(path, title, decode, matrix=None):

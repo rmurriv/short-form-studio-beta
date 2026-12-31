@@ -14,7 +14,7 @@ What's here:
 
 Nothing is ever posted for you. Finished videos come back to you in the chat.
 
-## New in Beta 3 (editor version 3.0.1)
+## New in Beta 3 (editor version 3.0.2)
 - iPhone HDR videos keep their natural colour instead of turning grey.
 - Every caption, card and zoom moves smoothly, and Claude checks that before you see the video.
 - Captions keep up with fast talkers, and videos open straight on your voice.

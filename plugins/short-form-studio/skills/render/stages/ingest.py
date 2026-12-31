@@ -72,7 +72,7 @@ def black_tail(clip, dur):
 def _rate(clip):
     """The clip's exact frame rate as (text, float), e.g. ("24000/1001", 23.976023...)."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
-                        "-of", "csv=p=0", str(clip)], capture_output=True, text=True, check=True).stdout.split()[0]
+                        "-of", "csv=p=0", str(clip)], capture_output=True, text=True, check=True).stdout.split()[0].strip(",")
     num, den = r.split("/")
     return r, int(num) / int(den)
 
