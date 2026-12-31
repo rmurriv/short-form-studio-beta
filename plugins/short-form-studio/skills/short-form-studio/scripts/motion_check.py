@@ -7,6 +7,7 @@ Looks at what was actually rendered, not at the settings:
   captions  each caption comes into focus as it arrives (10_WORK/captions_work/subs_text.ass)
   graphics  the page the render used blurs and eases every card in (opened in the graphics renderer)
   zooms     the zoom stage made at least one move (its saved render notes)
+  ending    the graphics cover every frame, so the last card doesn't blink off at the end
   opening   something moves in the first 2 seconds, and the voice starts straight away (within 0.15 s)
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
 client made (a simple caption entrance, zooms off, no graphics) is reported as "off on purpose", never as a fault.
@@ -82,6 +83,19 @@ def latest(folder, pattern):
     return fs[-1] if fs else None
 
 
+def count(f):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
+                        "stream=nb_read_packets", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout.split()
+    return int(r[0].strip(",")) if r else 0
+
+
+def frames_covered(work):
+    """{"graphics": frames drawn, "video": frames in the video they were laid over}, or None before the render."""
+    clip = latest(work / "stages" / "mograph", "*.mp4")
+    mov = work / "motion" / "MOGRAPH_alpha.mov"
+    return {"graphics": count(mov), "video": count(clip)} if clip and mov.exists() else None
+
+
 VOICE_BY = 0.15
 
 
@@ -138,7 +152,10 @@ def check(project, no_graphics=None, probe=page):
         elif moving < 0.5:
             problems.append("The Remotion graphics barely move: bring every piece in with Rise or Panel from Kit.tsx.")
     if html or over:
-        pass
+        out["graphics_frames"] = cover = frames_covered(work)
+        if cover and cover["graphics"] < cover["video"]:
+            problems.append(f"The graphics stop {cover['video'] - cover['graphics']} frame(s) before the video does, so the "
+                            "last card blinks off at the end: render again with engine.py --from mograph.")
     elif no_graphics:
         out["graphics"] = {"off_on_purpose": no_graphics}
     else:

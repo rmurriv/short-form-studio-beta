@@ -275,9 +275,9 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
   - After the render, look at a frame: skin should look natural, not orange or grey. If a look is too strong, lower
     `"strength"` and re-run `engine.py` (only grade onward rebuilds).
 - Music: None → `"music": ""`; own track → its absolute path in `stages.mix.music` (it is levelled under the voice at -30 LUFS).
-- Pacing: quick and punchy (owner's pick) → in `cuts.json`, start a new segment wherever two words are more than
-  0.25 s apart, inside sentences too (the cut stage snaps each edge into the silence and keeps a little of it).
-  The cut stage then finds the pauses the transcript hides inside words, by the sound, and shortens them, and trims
+- Pacing: quick and punchy (owner's pick) → in `cuts.json`, one segment per line you keep (a sentence or clause),
+  in and out at its first and last words. Don't split inside a line: the cut stage finds every pause there by the
+  sound, also the ones the transcript hides inside words, and shortens it. It also trims
   long quiet where two lines join (to 0.3 s after a line and 0.12 s before the next):
   `stages.cut.max_pause` = the profile's `pacing.max_pause` (0.15 is set already; natural 0.3; 0 leaves every pause), and
   `stages.cut.words` = the source words file, so a softly spoken word is never cut.
@@ -365,7 +365,10 @@ Only when the user approves the edit, go to Part 2 for that clip.
 
 ---
 
-## PART 2 — Motion graphics (every short, as a separate pass after delivery)
+## PART 2 — Motion graphics (every short)
+
+**Cards made with `cards.py` go into the first full render**, under the captions, once their wording is approved. The steps
+below, as a separate pass on the approved short, are for graphics you build by hand or add to a finished video.
 
 Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered short.
 
@@ -400,7 +403,7 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    images (PNG cards, plain fades) over the video. If the graphics renderer is missing, stop and fix it
    (`setup_check.py` says how) instead of drawing the cards another way.
 5. **Build (Step 5):** one card per beat; `W` windows; keyframes land on trigger words (start the
-   move 0.25–0.4 s early); easy ease; ~0.1 s overlap between cards; ≥ ~2 s on screen per card.
+   move 0.25–0.4 s early); easy ease; ~0.1 s overlap between cards; at least 3 s on screen per card.
    The worked example `$SFS/motion/example_when_clients_go_quiet.html` shows a complete 5-card build.
    Preview at every trigger time and check before the full render.
 6. **Draft, then final (Step 6):**

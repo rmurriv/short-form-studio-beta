@@ -37,6 +37,15 @@ def probe(video):
     return int(s["width"]), int(s["height"]), Fraction(s["r_frame_rate"]), float(d["format"]["duration"])
 
 
+def frame_count(video, fps, dur):
+    """How many frames the video really has. Working it out from its length can come out one short (316.99999), and
+    then the last card is missing from the final frame."""
+    n = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
+                        "stream=nb_read_packets", "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout.split()
+    n = n[0].strip(",") if n else ""
+    return int(n) if n.isdigit() and int(n) else round(dur * float(fps))
+
+
 def _venc():
     """Apple hardware encoder when available (fast), else x264."""
     try:
@@ -95,7 +104,7 @@ def main():
             else:
                 seq = out
             seq.mkdir(parents=True, exist_ok=True)
-            n = int(dur * float(fps))
+            n = frame_count(a.video, fps, dur)
             k = 0
             for i in range(0, n, step):
                 pg.evaluate(f"setTime({float(i / fps)})")

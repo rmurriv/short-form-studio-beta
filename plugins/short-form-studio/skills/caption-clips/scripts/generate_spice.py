@@ -219,6 +219,7 @@ def measured_widths(lines, hdr, w, fdir):
 # Where the platforms draw over a 1080x1920 video (references/default-profile.json safe_area): beside the button
 # column a centred line must stay within x 196-884; elsewhere within x 54-1026.
 BUTTONS_Y, BUTTONS_HALF, EDGE_HALF, MIN_FIT = (960, 1538), 344, 486, 80
+SLIDE_MIN = 50              # a key phrase with less room than this beside it comes from above instead
 
 
 def main() -> int:
@@ -569,6 +570,7 @@ Style: SpiceShadow,{base_family},{FS},&H00000000,&H00000000,&H00000000,&H0000000
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
+    wide = None
     fit = {}                    # caption number -> largest size (%) that stays inside the safe area
     if room:
         gap_ = f"{{\\fsp{FS * .05:.1f}}} " if float(P.get("letter_spacing_em") or 0) < 0 else " "
@@ -767,10 +769,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 ev.append(f"Dialogue: 0,{ts(st)},{ts(en)},the reference editor,,0,0,0,,{pre}{body}")
         if GLIDE:
             phrase = any(weight_of(i) == "payoff" for i in ch)
+            # every second phrase slides in from the right, when the line leaves room there; the others drop in
+            free = (room - wide[ci] * cue_sz / 100) / 2 / px - 12 if room and wide else 0
+            slide = free if n_phrase % 2 == 0 and free >= SLIDE_MIN else 0
             groups = [[i] for i in ch] if REVEAL == "word" else [list(ch)]
             for g in groups:
                 onset = round(min(max(st, float(words[g[0]]["start"])) if REVEAL == "word" else st, en - 0.02), 2)
-                seq = glide.steps(onset, en, "phrase" if phrase else "word", px, BLUR_PX, n_phrase)
+                seq = glide.steps(onset, en, "phrase" if phrase else "word", px, BLUR_PX, slide)
                 cuts = [tr[0]] if tr else []
                 for t0, t1, x0, y0, x1, y1, b0, b1, o0, o1 in seq:
                     # a still step that spans a camera change is split there, so the caption snaps on the cut

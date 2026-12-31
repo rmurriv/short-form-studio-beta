@@ -1,8 +1,8 @@
 """glide.py — the "blur-glide" caption entrance, the default way captions arrive.
 
   word    rises ~26 px into its final place while it fades in and comes into focus (~0.3 s)
-  phrase  (a caption holding a payoff word) glides in from the side or from above, heavily blurred, and settles
-          slowly (~0.6 s)
+  phrase  (a caption holding a payoff word) glides in from the right or from above, heavily blurred, and settles
+          slowly (~0.6 s). Never from the left: each new word would close the gap to the one before it
 Captions leave on a hard cut. The moves are eased: libass can only move text at a constant speed, so each entrance
 is written as a run of 30 ms steps along the easing curve, then one still event for the rest of the caption.
 
@@ -10,7 +10,7 @@ Every word gets its own events holding the WHOLE line with only that word visibl
 """
 STEP = 0.03
 WORD = {"dur": 0.30, "fade": 0.14, "dx": 0, "dy": 26, "blur": 0.5, "ease": (.2, .75, .25, 1)}
-PHRASE = {"dur": 0.60, "fade": 0.16, "dx": -110, "dy": -70, "blur": 1.0, "ease": (.16, .84, .28, 1)}
+PHRASE = {"dur": 0.60, "fade": 0.16, "dx": 110, "dy": -70, "blur": 1.0, "ease": (.16, .84, .28, 1)}
 
 
 def bezier(x1, y1, x2, y2):
@@ -29,12 +29,13 @@ def bezier(x1, y1, x2, y2):
     return f
 
 
-def steps(onset, end, kind, scale, blur_px, side=0):
+def steps(onset, end, kind, scale, blur_px, slide=0):
     """[(t0, t1, dx0, dy0, dx1, dy1, blur0, blur1, opacity0, opacity1)] from `onset` to `end`: the entrance in short
-    steps, then one still step. Offsets are from the resting place; `side` alternates left / above for phrases."""
+    steps, then one still step. Offsets are from the resting place; `slide`: a phrase
+    comes from this far to the right (px at 1080 wide); 0 = from above."""
     m = PHRASE if kind == "phrase" else WORD
     ease, blur = bezier(*m["ease"]), blur_px * m["blur"]
-    dx, dy = (m["dx"], 0) if kind == "phrase" and side % 2 == 0 else (0, m["dy"])
+    dx, dy = (min(slide, m["dx"]), 0) if kind == "phrase" and slide else (0, m["dy"])
 
     def state(t):
         q = 1 - ease((t - onset) / m["dur"])              # 1 = just starting, 0 = settled

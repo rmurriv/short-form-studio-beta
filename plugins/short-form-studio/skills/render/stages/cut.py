@@ -45,6 +45,7 @@ if VIBE_SHARED not in _sys.path:
 # ── end bootstrap ──
 import json
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 from _util import run as ff, resolve_path, ffprobe_fps, count_frames
@@ -59,7 +60,9 @@ try:
 except Exception:
     _snap = None
 
-VERSION = "1.6.0"  # 1.6.0: "max_pause" shortens the pauses inside every segment, measured on the sound; "words"
+VERSION = "1.7.0"  # 1.7.0: the sound of neighbouring pieces overlaps by 20 ms at each join. Each piece's sound used to
+                   #        end a little before its picture, so a noisy room dropped to silence at every cut.
+                   # 1.6.0: "max_pause" shortens the pauses inside every segment, measured on the sound; "words"
                    #        (the source transcript) protects softly spoken words.
                    # 1.5.0: the opening is trimmed to the voice (transcripts often time the first word too
                    #        early, which left dead air before it); "keep_lead": true keeps a planned silent opening.
@@ -131,8 +134,11 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
                              tail=i < len(segments) - 1) if max_pause and _snap else [(in_t, out_t)]
         shortened += len(parts) - 1
         todo += [(seg_v, seg_a, a, b) for a, b in parts]
+    rate = float(Fraction(source_rate))
     for i, (seg_v, seg_a, in_t, out_t) in enumerate(todo):
         dur = round(out_t - in_t, 3)
+        if len(todo) > 1:      # a whole number of frames, so sound and picture end together
+            dur = max(1, round(dur * rate)) / rate - 0.002
         # Fade IN at the seam + (post-snap) fade OUT in the trailing silence — kills clicks/pops at joins.
         # The fade-out is safe ONLY because the cut now lands in silence; a blind fade-out on a mid-word
         # boundary clips the word (the documented trap), which is why it pairs with the snap above.
@@ -152,7 +158,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             "-movflags", "+faststart", str(seg)])
         seg_files.append(seg)
         durs.append(dur)
-        src_spans.append((round(in_t, 3), round(out_t, 3)))
+        src_spans.append((round(in_t, 3), round(in_t + dur, 3) if len(todo) > 1 else round(out_t, 3)))
 
     # Short-Form Studio speed patch: encode segments in parallel (independent files; Apple Silicon
     # runs several VideoToolbox sessions at once). Same commands, same outputs, less wall time.
@@ -165,7 +171,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         # (a full extra decode+encode, and one less quality generation).
         shutil.copyfile(seg_files[0], out_path)
     else:
-        _concat(seg_files, source_rate, out_path)
+        _concat(seg_files, source_rate, out_path, [(a, t) for _, a, t, _ in todo])
 
     fps = ffprobe_fps(out_path)
     # Boundaries from MEASURED per-segment frame counts, not round(cum_t*fps): ffmpeg's -t keeps
@@ -190,16 +196,51 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     }}
 
 
-def _concat(seg_files, source_rate, out_path):
+JOIN, SR = 0.010, 48000     # sound kept either side of a join, where the two pieces fade into each other
+
+
+def _sound(todo, frames, fps):
+    """One continuous track, (samples, channels): every piece read from its own source for exactly as long as its
+    picture lasts, plus JOIN either side, cross-faded at equal power (room noise keeps its level through the join)."""
+    import numpy as np
+    ch = []
+    for f, _ in todo:
+        n = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of",
+                            "csv=p=0", str(f)], capture_output=True, text=True, check=True).stdout.split()
+        ch.append(int(n[0].strip(",")))
+    ch, h = min(2, max(ch)), int(JOIN * SR)
+    edges = [round(sum(frames[:i]) / fps * SR) for i in range(len(frames) + 1)]
+    out = np.zeros((edges[-1] + 2 * h, ch), np.float32)
+    up = np.sin(np.linspace(0, np.pi / 2, 2 * h, dtype=np.float32))[:, None]
+    for (f, t), a, b in zip(todo, edges, edges[1:]):
+        pre = min(h, int(t * SR))                       # a piece at the very start of its source has nothing before it
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t - pre / SR:.6f}", "-i", str(f), "-t",
+                              f"{(b - a + 3 * h) / SR:.6f}", "-map", "0:a:0", "-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"],
+                             capture_output=True, check=True).stdout
+        y = np.frombuffer(raw, np.float32).reshape(-1, ch)
+        y = np.concatenate([np.zeros((h - pre, ch), np.float32), y])[:b - a + 2 * h]
+        y = np.concatenate([y, np.zeros((b - a + 2 * h - len(y), ch), np.float32)])
+        y[:2 * h] *= up
+        y[-2 * h:] *= up[::-1]
+        out[a:b + 2 * h] += y
+    return out[h:-h]
+
+
+def _concat(seg_files, source_rate, out_path, todo):
     # Concat with re-encode (never -c copy across segments — keyframe alignment differs)
     fc_inputs = []
     fc_streams = []
     for i, f in enumerate(seg_files):
         fc_inputs += ["-i", str(f)]
-        fc_streams.append(f"[{i}:v:0][{i}:a:0]")
-    fc = "".join(fc_streams) + f"concat=n={len(seg_files)}:v=1:a=1[v][a]"
+        fc_streams.append(f"[{i}:v:0]")
+    fc = "".join(fc_streams) + f"concat=n={len(seg_files)}:v=1:a=0[v]"
+    snd = _sound(todo, [count_frames(f) for f in seg_files], Fraction(source_rate))
+    wav = out_path.with_suffix(".f32")
+    wav.write_bytes(snd.tobytes())
     ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        *fc_inputs, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+        *fc_inputs, "-f", "f32le", "-ar", str(SR), "-ac", str(snd.shape[1]), "-i", str(wav),
+        "-filter_complex", fc, "-map", "[v]", "-map", f"{len(seg_files)}:a",
         "-r", source_rate, "-fps_mode", "cfr",
         *__import__("venc").vt_args("20M"), "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)])
+    wav.unlink()

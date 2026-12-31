@@ -224,7 +224,7 @@ def main():
 
     missing = [r for r in report if not r["ok"]]
     print(json.dumps({"ready": all(r.get("optional") for r in missing), "python": str(VPY), "plugin_root": str(PLUGIN_ROOT),
-                      "missing": len(missing), "optional_missing": [r["check"] for r in missing if r.get("optional")], "checks": report}, indent=2))
+                      "missing": sum(not r.get("optional") for r in missing), "optional_missing": [r["check"] for r in missing if r.get("optional")], "checks": report}, indent=2))
     return 0
 
 

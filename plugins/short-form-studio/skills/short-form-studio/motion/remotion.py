@@ -94,7 +94,7 @@ def cmd_new(a):
     if not video.exists():
         print(json.dumps({"error": "no framed picture yet: run engine.py <project> --to zoom first"})); return 2
     st = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                    "stream=r_frame_rate:format=duration", "-of", "json", str(video)],
+                                    "stream=r_frame_rate,nb_read_packets:format=duration", "-count_packets", "-of", "json", str(video)],
                                    capture_output=True, text=True, check=True).stdout)
     fps = Fraction(st["streams"][0]["r_frame_rate"])
     area = free_area(S, S.heads(proj) or [], S.caption_band(proj))
@@ -107,7 +107,7 @@ def cmd_new(a):
         theme["--accent"] = a.accent
     accent, card = theme.get("--accent", "#FF4D6D"), theme.get("--card-bg", "#FFFFFF")
     label = C.readable(accent, card)
-    data = {"fps": float(fps), "frames": int(float(st["format"]["duration"]) * float(fps)), "area": area,
+    data = {"fps": float(fps), "frames": int(st["streams"][0].get("nb_read_packets") or round(float(st["format"]["duration"]) * float(fps))), "area": area,
             "words": [{k: w[k] for k in ("word", "start", "end")}
                       for w in json.loads((proj / "10_WORK" / "words_cut.json").read_text())["words"]],
             "theme": {"accent": accent, "label": accent if label.startswith("var") else label, "card": card,

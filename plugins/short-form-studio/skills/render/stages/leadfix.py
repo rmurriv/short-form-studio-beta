@@ -13,9 +13,35 @@ Config:
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from _util import run as ff
 
-VERSION = "1.1.0"  # 1.1.0: head_pad — synthesize a small silent lead when the cut has none (sf #16)
+VERSION = "1.2.0"  # 1.2.0: the sound is copied when nothing is trimmed, and re-checked when it is: a second save raised
+                   #        the peaks by up to 1 dB after the mix stage had measured them.
+                   # 1.1.0: head_pad — synthesize a small silent lead when the cut has none (sf #16)
+
+
+PEAK_MAX = -1.0
+
+
+def keep_peaks(out_path):
+    """The sound was saved again after the mix stage measured it: turn it down a touch if a peak went over the limit."""
+    from mix import measure
+    lufs, peak = measure(out_path)
+    if peak > PEAK_MAX and lufs > -60:
+        tmp = Path(out_path).with_suffix(".peak.mp4")
+        for extra in (0.3, 0.8):
+            ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(out_path), "-map", "0:v", "-map", "0:a",
+                "-af", f"volume={PEAK_MAX - extra - peak:.2f}dB", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                "-movflags", "+faststart", str(tmp)])
+            now = measure(tmp)
+            if now[1] <= PEAK_MAX:
+                break
+        tmp.replace(out_path)
+        lufs, peak = now
+    print(f"    delivered sound: {lufs:.1f} LUFS, true peak {peak:.1f} dB" + ("" if peak <= PEAK_MAX else "  <-- CHECK THIS"), flush=True)
+    return {"measured_lufs": lufs, "true_peak_db": peak}
 
 
 def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
@@ -34,10 +60,10 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             *__import__("venc").vt_args("12M"), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(out_path)])
     elif trim <= 0:
-        # No trim — just re-encode at delivery bitrate
+        # No trim — re-encode the picture at delivery bitrate, keep the sound exactly as the mix stage measured it
         ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", prior,
             *__import__("venc").vt_args("12M"), "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(out_path)])
+            "-c:a", "copy", "-map_metadata", "-1", "-movflags", "+faststart", str(out_path)])
     else:
         fc = (f"[0:v]trim=start={trim},setpts=PTS-STARTPTS[v];"
               f"[0:a]atrim=start={trim},asetpts=PTS-STARTPTS[a]")
@@ -46,4 +72,4 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
             *__import__("venc").vt_args("12M"), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(out_path)])
 
-    return {"out": str(out_path), "meta": {"head_trim": trim}}
+    return {"out": str(out_path), "meta": {"head_trim": trim, "sound": keep_peaks(out_path)}}
