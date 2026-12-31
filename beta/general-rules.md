@@ -15,7 +15,7 @@ universal default profile. A tester's own request always wins over a rule here.
 - Add gentle zooms: a slow push on key phrases and a small step on jump cuts, never across a cut.
 
 ## Length and structure
-- Aim for 30 s or less (20 to 30 s) for YouTube Shorts and never over 40 s. Instagram and TikTok have no hard cap,
+- Aim for 30 s or less (20 to 30 s) for YouTube Shorts and never over 40 s. A clip with less to say stays shorter: never pad it. Instagram and TikTok have no hard cap,
   but trim every second that doesn't earn its place.
 - The first frame already shows text or movement; put the payoff in the first 10 s and end cleanly so the
   video can loop.

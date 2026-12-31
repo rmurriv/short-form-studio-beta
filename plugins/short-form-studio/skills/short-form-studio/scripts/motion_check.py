@@ -8,6 +8,7 @@ Looks at what was actually rendered, not at the settings:
   graphics  the page the render used blurs and eases every card in (opened in the graphics renderer)
   zooms     the zoom stage made at least one move (its saved render notes)
   ending    the graphics cover every frame, so the last card doesn't blink off at the end
+  sound     the finished file's sound has no gap and is as long as the picture
   opening   something moves in the first 2 seconds, and the voice starts straight away (within 0.15 s)
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
 client made (a simple caption entrance, zooms off, no graphics) is reported as "off on purpose", never as a fault.
@@ -87,6 +88,25 @@ def count(f):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
                         "stream=nb_read_packets", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout.split()
     return int(r[0].strip(",")) if r else 0
+
+
+def sound_timing(f):
+    """{"gaps_at_s": where the sound stops and starts again, "sound_s", "picture_s"} of a finished file."""
+    def rows(kind, what):
+        return subprocess.run(["ffprobe", "-v", "error", "-select_streams", kind, "-show_entries", what, "-of", "csv=p=0",
+                               str(f)], capture_output=True, text=True).stdout.split()
+    pk = []
+    for row in rows("a:0", "packet=pts_time,duration_time"):
+        try:
+            pk.append(tuple(map(float, row.strip(",").split(",")[:2])))
+        except ValueError:
+            continue
+    # An MP4 keeps a gap as one overlong piece of sound, other files as a jump between two pieces.
+    usual = sorted(d for _, d in pk)[len(pk) // 2] if pk else 0.0
+    gaps = [round(at + usual, 2) for (at, long), (nxt, _) in zip(pk, pk[1:]) if max(long, nxt - at) > usual + 0.005]
+    end = pk[-1][0] + pk[-1][1] if pk else None
+    pic = rows("v:0", "stream=duration")
+    return {"gaps_at_s": gaps, "sound_s": round(end or 0.0, 2), "picture_s": round(float(pic[0].strip(",")), 2) if pic else None}
 
 
 def frames_covered(work):
@@ -175,6 +195,15 @@ def check(project, no_graphics=None, probe=page):
     out["first_movement_s"] = round(min(firsts), 2) if firsts else None
     if not firsts or min(firsts) > 2.0:
         problems.append("Nothing moves in the first 2 seconds.")
+    done = latest(project / "10_WORK" / "stages" / "leadfix", "*.mp4")
+    if done:
+        out["sound"] = snd = sound_timing(done)
+        if snd["gaps_at_s"]:
+            problems.append(f"The sound has a gap at {snd['gaps_at_s'][0]} s and plays late after it: render again with "
+                            "engine.py --from mix. If it comes back, do not deliver the short: report it.")
+        elif snd["picture_s"] and abs(snd["sound_s"] - snd["picture_s"]) > 0.12:
+            problems.append(f"The sound lasts {snd['sound_s']} s and the picture {snd['picture_s']} s: render again with "
+                            "engine.py --from cut.")
     out["voice_starts_s"] = voice = voice_at(project, m)
     if voice is not None and voice > VOICE_BY and not (m.get("cut") or {}).get("keep_lead"):
         problems.append(f"The voice starts {voice:.2f} s in: dead air at the opening. Correct the first word's time in "

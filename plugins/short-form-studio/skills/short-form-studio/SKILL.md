@@ -276,7 +276,8 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
     `"strength"` and re-run `engine.py` (only grade onward rebuilds).
 - Music: None → `"music": ""`; own track → its absolute path in `stages.mix.music` (it is levelled under the voice at -30 LUFS).
 - Pacing: quick and punchy (owner's pick) → in `cuts.json`, one segment per line you keep (a sentence or clause),
-  in and out at its first and last words. Don't split inside a line: the cut stage finds every pause there by the
+  in about 0.12 s before its first word and out about 0.3 s after its last (less when another word is closer; two segments
+  never overlap). Don't split inside a line: the cut stage finds every pause there by the
   sound, also the ones the transcript hides inside words, and shortens it. It also trims
   long quiet where two lines join (to 0.3 s after a line and 0.12 s before the next):
   `stages.cut.max_pause` = the profile's `pacing.max_pause` (0.15 is set already; natural 0.3; 0 leaves every pause), and
@@ -334,7 +335,7 @@ For each chosen clip:
      Whisper stretched over a silence back onto the voice (otherwise a caption can appear ~0.5 s early). Safe
      to re-run after any change to `words_cut.json`.
    - `make_caption_preset.py --out 10_WORK/caption_preset.json <answers>`
-   - `spice_format.py --words 10_WORK/words_cut.json 10_WORK/spice_norm.json`, read it.
+   - `spice_format.py --words 10_WORK/words_cut.json 10_WORK/spice_norm.json`, read it (it lists numbers as digits; the captions keep them as spoken).
    - `director_template.py 10_WORK/spice_norm.json --out 10_WORK/director_stream.json --words 10_WORK/words_cut.json --strong <i,...> --emphasis <i,...> --payoff <i>`
      — always pass `--words`: it keeps every caption inside one sentence/clause (tight pacing otherwise merges them).
      — choose indexes yourself: stressed words → strong, key words/numbers → emphasis, the two to four key
@@ -403,7 +404,7 @@ Work in `<clip project>/10_WORK/motion/`. The input is the approved delivered sh
    images (PNG cards, plain fades) over the video. If the graphics renderer is missing, stop and fix it
    (`setup_check.py` says how) instead of drawing the cards another way.
 5. **Build (Step 5):** one card per beat; `W` windows; keyframes land on trigger words (start the
-   move 0.25–0.4 s early); easy ease; ~0.1 s overlap between cards; at least 3 s on screen per card.
+   move 0.25–0.4 s early); easy ease; ~0.1 s overlap between cards (`cards.py` sets its own, about 0.35 s); at least 3 s on screen per card.
    The worked example `$SFS/motion/example_when_clients_go_quiet.html` shows a complete 5-card build.
    Preview at every trigger time and check before the full render.
 6. **Draft, then final (Step 6):**

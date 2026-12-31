@@ -40,7 +40,8 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
 
 ## 4. Getting the video in
 - Best: the tester attaches the video file to their message (iPhone or Android clips are fine).
-- Also fine: a Google Drive link set to "Anyone with the link", or a YouTube link.
+- Also fine: a Google Drive link set to "Anyone with the link".
+- A YouTube link only works through OpusClip (section 7). Without it, ask for the video file instead.
 - If no video arrived, say so and walk them through attaching it.
 - **Edit the file directly on this machine** (the local route in SKILL.md), even though this is a cloud session. Skip
   `cloud_route.md`: it is for long videos cut by OpusClip, which you only use if section 7 applies.
@@ -72,7 +73,7 @@ reads a script to camera (the usual beta video), these matter most:
 - Call to action: if they gave one, put it in the last card's `"cta"` (for example "Follow for more", 26 characters at
   most). It takes the place of that card's small label for the last two seconds. Never make it an extra line.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
-  preset with `profile.py caption-args` and add `--size 116`). Three words at a time (a fourth joins when it would be left alone), plain white with a soft shadow,
+  preset with `profile.py caption-args` and add `--size 116`). Size 116 and this height replace the profile's own numbers. Three words at a time (a fourth joins when it would be left alone), plain white with a soft shadow,
   clear of the chin: start at `--y 66`, run `engine.py <clip project> --to zoom`, then `speakers.py caption-height
   <clip project> --apply`, which moves them down when the chin is lower. Look at a frame too. One height for the whole clip. The editor keeps long
   lines out from under the app buttons by itself. Mark two to four key phrases as `payoff` (every word of each); they glide in slower.
@@ -86,7 +87,8 @@ reads a script to camera (the usual beta video), these matter most:
   asks and has a kit or approves the price of making one (section 7).
 - If the clip promises something it doesn't deliver (for example "three things" but the clip ends after two),
   say so and offer to cut that line **before** you render.
-- Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it. The very first line is
+- Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it (put that space in `cuts.json`;
+  the editor trims any extra quiet by the sound). The very first line is
   the exception: the editor trims the opening so the voice starts straight away.
 - Show them a still of the plan (cards and caption lines) and wait for their OK **before** the full render, then
   send the finished video. Change anything they ask

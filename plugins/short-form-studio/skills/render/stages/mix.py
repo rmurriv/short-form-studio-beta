@@ -20,9 +20,14 @@ from pathlib import Path
 
 from _util import run as ff, resolve_path
 
-VERSION = "1.3.0"  # 1.3.0: measured loudness. 1.2.0: video stream-copied. 1.1.0: music=null/"" → voice-only (no bed)
+VERSION = "1.3.1"  # 1.3.1: no timing jump after loudnorm. 1.3.0: measured loudness. 1.2.0: video stream-copied. 1.1.0: music=null/"" → voice-only (no bed)
 TOLERANCE, PEAK_MAX, CEILING, TRIES = 0.3, -1.2, 0.79, 6      # LU, dBTP, limiter ceiling (-2 dB), renders at most
 LIMIT = "aresample=192000,alimiter=limit={c}:level=disabled:attack=2:release=60,aresample=48000"  # 192k: true peaks
+
+
+# Some ffmpeg versions (6.1, the one on cloud machines) let loudnorm's timestamps jump: the file then holds a gap and the
+# sound after it plays late. Counting the samples instead keeps it continuous.
+STEADY = "asetpts=N/SR/TB"
 
 
 def measure(f) -> tuple[float, float]:
@@ -49,13 +54,13 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
         fade_in, fade_out = float(config.get("fade_in", 1.0)), float(config.get("fade_out", 1.5))
         out_at = max(0.0, round(cum - fade_out, 2))
         sources += ["-i", str(music)]
-        pre = (f"[0:a]highpass=f=80,loudnorm=I={voice_lufs}:LRA=11:TP={-7 if fixed else -1.5}[v];"
-               f"[1:a]loudnorm=I={music_lufs}:LRA=11:TP=-9,"
+        pre = (f"[0:a]highpass=f=80,loudnorm=I={voice_lufs}:LRA=11:TP={-7 if fixed else -1.5},{STEADY}[v];"
+               f"[1:a]loudnorm=I={music_lufs}:LRA=11:TP=-9,{STEADY},"
                f"afade=t=in:st=0:d={fade_in},afade=t=out:st={out_at}:d={fade_out}[m];"
                f"[v][m]amix=inputs=2:duration=first:normalize=0")
         meta.update(music=str(music), music_lufs=music_lufs, fade_in=fade_in, fade_out=fade_out)
     else:
-        pre = f"[0:a]highpass=f=80,loudnorm=I={voice_lufs}:LRA=11:TP=-1.5"
+        pre = f"[0:a]highpass=f=80,loudnorm=I={voice_lufs}:LRA=11:TP=-1.5,{STEADY}"
 
     def render(tail):
         ff(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *sources,

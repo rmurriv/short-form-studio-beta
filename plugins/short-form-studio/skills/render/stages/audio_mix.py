@@ -44,7 +44,7 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     ln = config.get("loudnorm", {})
     i, tp, lra = ln.get("i", -16.0), ln.get("tp", -1.0), ln.get("lra", 11)
     fade = config.get("fade_out", {})
-    af = [f"loudnorm=I={i}:TP={tp}:LRA={lra}"]
+    af = [f"loudnorm=I={i}:TP={tp}:LRA={lra}", "asetpts=N/SR/TB"]      # no timing jump (see mix.py)
     if fade:
         fs, fe = float(fade["start_s"]), float(fade["end_s"])
         af.append(f"afade=t=out:st={fs}:d={fe - fs}")
