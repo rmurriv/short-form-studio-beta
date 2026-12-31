@@ -8,6 +8,7 @@ Looks at what was actually rendered, not at the settings:
   graphics  the page the render used blurs and eases every card in (opened in the graphics renderer)
   zooms     the zoom stage made at least one move (its saved render notes)
   ending    the graphics cover every frame, so the last card doesn't blink off at the end
+  sound     the finished sound has no gap and ends with the picture (within a frame)
   opening   something moves in the first 2 seconds, and the voice starts straight away (within 0.15 s)
 Prints JSON; exit 0 = it moves, 1 = something is static: fix what `problems` says and render again. A choice the
 client made (a simple caption entrance, zooms off, no graphics) is reported as "off on purpose", never as a fault.
@@ -96,6 +97,29 @@ def frames_covered(work):
     return {"graphics": count(mov), "video": count(clip)} if clip and mov.exists() else None
 
 
+def sound_timing(work):
+    """{"sound_s", "picture_s", "gaps": [[second, seconds missing]]} of the finished short, or None before the render.
+    A gap is a jump in the sound's own clock: loudness and speech checks read straight past it, players may not."""
+    clip = latest(work / "stages" / "leadfix", "*.mp4")
+    if not clip:
+        return None
+
+    def times(stream):
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time",
+                            "-of", "csv=p=0", str(clip)], capture_output=True, text=True).stdout.split()
+        t = sorted(float(x.strip(",")) for x in r if x.strip(",") not in ("", "N/A"))
+        steps = sorted(b - a for a, b in zip(t, t[1:]))
+        return t, (steps[len(steps) // 2] if steps else 0.0)
+    (a, a_step), (v, v_step) = times("a:0"), times("v:0")
+    if not a or not v:
+        return None
+    gaps = [[round(x + a_step, 3), round(y - x - a_step, 3)] for x, y in zip(a, a[1:]) if y - x - a_step > 0.01]
+    sound, picture = a[-1] + a_step, v[-1] + v_step
+    # sound is saved in blocks of about 0.02 s, so one block on top of one frame is still in step
+    return {"sound_s": round(sound, 3), "picture_s": round(picture, 3), "gaps": gaps,
+            "in_step": abs(sound - picture) <= v_step + a_step}
+
+
 VOICE_BY = 0.15
 
 
@@ -180,6 +204,13 @@ def check(project, no_graphics=None, probe=page):
         problems.append(f"The voice starts {voice:.2f} s in: dead air at the opening. Correct the first word's time in "
                         "the words file, start the first cut there and render again (a planned silent opening: "
                         "stages.cut.keep_lead = true).")
+    out["sound"] = snd = sound_timing(work)
+    if snd and snd["gaps"]:
+        problems.append("The finished sound has a gap at " + ", ".join(f"{t:.2f} s ({g:.2f} s)" for t, g in snd["gaps"]) +
+                        ": everything after it plays late. Render again with engine.py --from mix.")
+    elif snd and not snd["in_step"]:
+        problems.append(f"The sound ({snd['sound_s']} s) and the picture ({snd['picture_s']} s) end at different times: "
+                        "render again with engine.py --from cut.")
     return {"moves": not problems, **out, "problems": problems}
 
 
