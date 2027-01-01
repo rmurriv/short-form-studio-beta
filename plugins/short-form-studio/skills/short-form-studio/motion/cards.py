@@ -22,13 +22,22 @@ Two entries need no start:
   {"cta": true}                                  # last entry: the call to action alone over the last 3 s, when no card
                                                  # is up at the end. true = the client's saved copy.cta (also on a card)
 With --client a call to action must be the client's own saved wording; without a saved one it is refused.
+The three looks (motion/looks.py) — use these rather than a plain box with lines. A card has "beats" instead of a title
+and lines, shown one at a time, each on its phrase:
+  {"start": "one", "end": "end", "cta": true, "beats": [
+    {"number": "1", "text": "Get a job", "on": "get a job"},                    # numbers: steps and figures
+    {"picture": "coins", "text": "Save", "small": "Step 2", "on": "save"},      # something you can picture
+    {"term": "Net worth", "means": "What you own minus what you owe", "on": "net worth"}]}   # a key term to explain
+"key" on a beat = the word that takes the accent (default: a number beat's last word). --pictures lists the drawings.
+A definition stays up 3 s at least and is never said by the speaker, so check it is right and show it to the user.
 Phrases are matched on spelling only (case and punctuation ignored); a line's phrase is searched from its card's
 start on. --client uses the client's saved graphics style kit (colours, font, card shape, line size; taste.py
 style-save) so every video looks the same; --accent sets the accent colour for this short only.
 Where the cards go: leave --card-top out. It looks at the framed picture (run `engine.py <project> --to zoom` first)
 while each card is on screen and puts the cards clear of the head (hair included), the captions and the apps' own
-buttons: the lower third when it is free, else the band above the head. If they don't fit it makes the lines a
-little smaller, and if that isn't enough it stops and says what to change. --card-top places them by hand.
+buttons: the lower third when it is free, else the band above the head. When the captions are what is in the way, it moves them
+up under the chin, off any print on the shirt ("captions_y" in its output; render after it). If they don't fit it makes the lines a
+little smaller, then tries across the chest above the captions, and if that isn't enough it stops and says what to change. --card-top places them by hand.
 Every card stays on screen at least 3 s (owner's rule), and its last line at least 0.95 s after it lands; a shorter
 window is reported and refused.
 Also writes 10_WORK/motion/cards.json (this card list) and 10_WORK/motion/events.json (every card in / line in / card out) for ui_sounds.py place.
@@ -46,7 +55,9 @@ OLD_SOFT = "rgba(255,77,109,.12)"   # the soft accent of kits saved before it fo
 LEAD = 0.35             # card moves in this early, so it has settled when the word lands
 CTA_SECONDS, CTA_MIN, CTA_CHARS = 2.0, 1.0, 26
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
 import onscreen_copy   # noqa: E402
+import looks           # noqa: E402
 HEAD_SCALE = 1.68        # headline size against the card lines (84 px at the usual 50)
 CLOSING_CHARS = 40
 _n = lambda w: re.sub(r"[^a-z0-9$%']", "", str(w).lower())
@@ -60,6 +71,8 @@ def time_of(words, ref, after=0.0):
     for i in range(len(keys) - len(want) + 1):
         if keys[i:i + len(want)] == want and float(words[i]["start"]) >= after - 0.01:
             return float(words[i]["start"])
+    if any("$" in k for k in keys) and "$" not in ref:                       # "200,000" finds "$200,000"
+        return time_of([{**w, "word": w["word"].replace("$", "")} for w in words], ref, after)
     raise ValueError(f"phrase not found in the short's words: {ref!r}")
 
 
@@ -79,6 +92,11 @@ def expand(words, spec):
             c = {"start": max(0.0, last - 3.0), "end": "end", "title": c["cta"], "closing": True}
             if len(c["title"]) > CLOSING_CHARS:
                 raise ValueError(f"the call to action is too long to read: {CLOSING_CHARS} characters at most")
+        if c.get("beats") is not None:
+            try:
+                c = looks.check(c)
+            except ValueError as e:
+                raise ValueError(f"card {k}: {e}")
         if c.get("mark"):
             m = c["mark"]
             if not isinstance(m, list) or len(m) not in (2, 3) or m[0] not in MARKS:
@@ -87,11 +105,30 @@ def expand(words, spec):
                 raise ValueError(f'card {k}: "{m[1]}" isn\'t in the card\'s text')
         out.append(c)
     wins = windows(words, out)
+    for k, (c, (a, b)) in enumerate(zip(out, wins), 1):
+        if c.get("beats"):
+            times, stays = beat_times(words, c, a), b >= last - 0.01
+            quick = looks.too_quick(c, times, b if stays else b - exit_seconds())
+            if quick:
+                raise ValueError(f"card {k}: {quick}")
     for k, (c, n) in enumerate(zip(out, out[1:])):
         if (c.get("headline") or n.get("closing")) and wins[k][1] > wins[k + 1][0] + 0.12:
             raise ValueError(f"the headline is still up when the next card comes in at {wins[k + 1][0]:.2f} s: start that card later"
                              if c.get("headline") else f"card {k + 1} is still up when the call to action comes in at "
                              f"{wins[k + 1][0]:.2f} s: end it earlier, or put \"cta\" on that card and end it at \"end\"")
+    return out
+
+
+def beat_times(words, c, a):
+    """When each beat's phrase is said. The same phrase twice means its next time."""
+    out = []
+    for b in c["beats"]:
+        try:
+            out.append(time_of(words, b["on"], out[-1] + 0.02 if out else a))
+        except ValueError:
+            if out and time_of(words, b["on"], a) <= out[-1]:
+                raise ValueError(f'put the beats in the order they are said ("{b["on"]}" comes earlier)')
+            raise
     return out
 
 
@@ -116,13 +153,18 @@ def mark_time(words, c, window):
 
 
 def name(c):
-    return c.get("headline") or c.get("eyebrow") or c.get("title") or ""
+    return c.get("headline") or c.get("eyebrow") or c.get("title") or (c["lines"][0][0] if c.get("beats") else "")
 
 
 def wording_notes(words, spec):
     """Card text worth a second look: too long, padding, or a figure nobody says. Never a refusal."""
     heard, out = " ".join(w["word"] for w in words), []
     for k, c in enumerate(spec, 1):
+        for b in c.get("beats") or []:
+            if b.get("means"):
+                out.append({"card": k, "text": b["means"], "look_again": ["a definition nobody says: check it is right, and show it to the user"]})
+            odd = onscreen_copy.unheard(b["number"], heard) if len(str(b.get("number") or "")) > 1 else []
+            out += [{"card": k, "text": str(b["number"]), "look_again": [f"{x:g} isn't said in the short"]} for x in odd]
         for t in [c.get("title")] * (not c.get("closing")) + [x[0] for x in c.get("lines", [])] + [c.get("headline")]:
             if t:
                 more = [f"{x:g} isn't said in the short" for x in onscreen_copy.unheard(t, heard)]
@@ -267,6 +309,7 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
     """tops: one top edge per card (auto placement); without it every card sits at card_top."""
     W, cards, pops = [], [], []
     accent = _rgb((theme or {}).get("--accent") or re.search(r"--accent\s*:\s*([^;]+);", TEMPLATE.read_text()).group(1))
+    pop = readable((theme or {}).get("--accent") or "", "#1B1B20") if (theme or {}).get("--accent") else "var(--accent)"   # on the picture
     ink = "#0B0B0F" if accent and contrast([255, 255, 255], accent) < 3 else "#FFFFFF"      # text on the accent pill
     for k, (c, (a, b)) in enumerate(zip(spec, windows(words, spec)), 1):
         stays = b + 5 if c.get("cta") or c.get("closing") else b                       # a call to action is still there on the last frame
@@ -286,6 +329,16 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
             cards.append(f'<div class="card headline" id="c{k}" style="--card-top:{top}px;{box}font-size:{round(line_px * HEAD_SCALE)}px">'
                          f'{text(c["headline"])}</div>')
             continue
+        if c.get("beats"):                                         # the three looks: no box, one beat at a time
+            body, js = looks.build(f"c{k}", c, beat_times(words, c, a))
+            pops += js
+            if c.get("cta"):
+                body += f'<div class="cta" id="c{k}cta" style="color:{ink}">{html.escape(c["cta"])}</div>'
+                pops.append(f"pop($('c{k}cta'),t,{cta_time(words, c, (a, b)):.2f});")
+            top = tops[k - 1] if tops else card_top
+            box = "--card-left:196px;--card-width:688px;" if narrow(top) else "--card-left:80px;--card-width:920px;"
+            cards.append(f'<div class="card free" id="c{k}" style="--card-top:{top}px;{box}--pop:{pop};font-size:{line_px}px">{body}</div>')
+            continue
         body = ""
         if c.get("eyebrow"):
             body = f'<div class="eyebrow" id="c{k}e"><span class="dot"></span>{html.escape(c["eyebrow"])}</div>'
@@ -294,12 +347,15 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
             pops.append(f"pop($('c{k}t'),t,{a + 0.22:.2f});")
             body += (f'<div class="title" id="c{k}t" style="font-size:62px;font-weight:700;margin-top:{10 if c.get("eyebrow") else 0}px;line-height:1.08">'
                      f'{text(c["title"])}</div>')
+        numbered = any(re.match(r"\d+[.)]\s", l[0]) for l in c.get("lines", []))
+        body += '<div class="list">' if numbered else ""
         for j, (line, on) in enumerate(c.get("lines", [])):
             pid = f"c{k}l{j}"
             body += (f'<div class="grow" id="{pid}w"><div class="title" id="{pid}" style="font-size:{line_px}px;font-weight:700;margin-top:10px;'
                      f'opacity:0;line-height:1.1">{text(line)}</div></div>')
             pops.append(f"grow($('{pid}w'),t,{time_of(words, on, a) - 0.4:.2f});")
             pops.append(f"pop($('{pid}'),t,{time_of(words, on, a) - 0.3:.2f});")
+        body += "</div>" if numbered else ""
         if c.get("cta"):
             at = cta_time(words, c, (a, b))
             body += f'<div class="cta" id="c{k}cta" style="color:{ink}">{html.escape(c["cta"])}</div>'
@@ -307,11 +363,13 @@ def build_html(words, spec, card_top=1225, line_px=50, theme=None, tops=None):
         top = tops[k - 1] if tops else card_top
         own = f"--card-top:{top}px;" if tops else ""
         own += "--card-left:196px;--card-width:688px;" if narrow(top) else ""
-        cards.append(f'<div class="card" id="c{k}"' + (f' style="{own}"' if own else "") + f'>{body}</div>')
+        cards.append(f'<div class="card{" has-cta" * bool(c.get("cta"))}" id="c{k}"' + (f' style="{own}"' if own else "") + f'>{body}</div>')
     s = apply_theme(TEMPLATE.read_text(), theme).replace("--card-top: 1225px;", f"--card-top: {card_top}px;")
     i, j = s.index("<!-- EXAMPLE CARD 1"), s.index("<script>")
     s = s[:i] + "\n".join(cards) + "\n" + s[j:]
     s = re.sub(r"const W = \{[^}]*\};", "const W = { " + ", ".join(W) + " };", s)
+    if any(c.get("beats") for c in spec):
+        s = s.replace("</style>", looks.CSS, 1).replace("function setTime(t){", looks.JS + "\nfunction setTime(t){", 1)
     i, j = s.index("function setTime(t){"), s.index("window.setTime")
     return s[:i] + "function setTime(t){\n  for(const id in W) card(id,t);\n  " + "\n  ".join(pops) + "\n}\n" + s[j:]
 
@@ -342,8 +400,27 @@ def measure(pages, wins):
     return out
 
 
+def caption_size(proj):
+    """Caption size in px at 1080 wide."""
+    P = json.loads((proj / "10_WORK" / "caption_preset.json").read_text())
+    return P["font_size_px"] * 1080 / P["video"]["width"]
+
+
+def higher_captions(S, proj):
+    """A caption height (%) that leaves the lower third to the graphics, or None: no captions set yet, a height per shot,
+    a client whose captions are fixed, or no room under the chin."""
+    try:
+        P = json.loads((proj / "10_WORK" / "caption_preset.json").read_text())
+        if P["layout"].get("fixed") or json.loads((proj / "manifest.json").read_text())["stages"]["captions"].get("layout"):
+            return None
+    except (OSError, ValueError, KeyError):
+        return None
+    y = S.raised([h[2] for h in S.heads(proj) or []], caption_size(proj), S.detail(proj))
+    return y if y is not None and y < float(P["layout"]["y_percent_from_top"]) else None
+
+
 def place(proj, words, spec, wins, line_px, theme):
-    """{"tops": [px per card], "line_px"} clear of heads, captions and app buttons; {"error"} when nothing fits;
+    """{"tops": [px per card], "line_px"} clear of heads, captions and app buttons ("captions_y": the captions must move there); {"error"} when nothing fits;
     {"note"} when there is no picture to look at yet."""
     import importlib.util
     f = Path(__file__).resolve().parents[1] / "scripts" / "speakers.py"
@@ -356,23 +433,44 @@ def place(proj, words, spec, wins, line_px, theme):
     sizes = [line_px] + [x for x in range(line_px - 6, MIN_LINE_PX, -6)] + ([MIN_LINE_PX] if line_px > MIN_LINE_PX else [])
     low, high = S.LOWER_TOP, S.TOP_BAND
     tall = measure([build_html(words, spec, t, px, theme) for px in sizes for t in (low, high)], wins)
-    for i, px in enumerate(sizes):
-        fits = []
+    def fit(caps, most=None):
+        """The usual places at the first `most` sizes: (result or None, what fitted at the last size)."""
+        for i, px in list(enumerate(sizes))[:most]:
+            fits = []
+            for k, (a, b) in enumerate(wins):
+                mine = [h for h in seen if a <= h[0] <= b]
+                at = lambda h: S.bands([x[1] for x in mine], [x[2] for x in mine], h, caps[k])
+                fits.append({"lower": at(tall[2 * i][k])["lower"], "top": at(tall[2 * i + 1][k])["top"]})
+            rest = [k for k in range(len(fits)) if not spec[k].get("headline")]
+            head = {k: f["top"] if f["top"] is not None else f["lower"] for k, f in enumerate(fits) if spec[k].get("headline")}
+            put = lambda t: [head[k] if k in head else t[k] for k in range(len(fits))]      # a headline sits high when it can
+            for band in ("lower", "top") if all(t is not None for t in head.values()) else ():
+                if all(fits[k][band] is not None for k in rest):                 # one place for the whole short when it can be
+                    far = max([fits[k][band] for k in rest], default=0)
+                    one = band == "top" or all(far + tall[2 * i][k] <= S.UI_BOTTOM for k in rest)
+                    return {"tops": put([far if one else f[band] for f in fits]), "line_px": px,
+                            "band": band if rest else "top" if fits[0]["top"] is not None else "lower"}, fits
+            if all(f["lower"] is not None or f["top"] is not None for f in fits):
+                return {"tops": put([f["lower"] if f["lower"] is not None else f["top"] for f in fits]), "line_px": px, "band": "mixed"}, fits
+        return None, fits
+
+    done, fits = fit(caps, 1)
+    if not done and (y := higher_captions(S, proj)) is not None:             # captions under the chin free the lower third
+        size = caption_size(proj)
+        done, _ = fit([(int(y * 19.2 - size), int(y * 19.2 + size))] * len(wins))
+        done = done and {**done, "captions_y": y}
+    if not done:
+        done, fits = fit(caps)
+    if done:
+        return done
+    for i, px in enumerate(sizes):                                           # last resort: across the chest, above the captions
+        room = []
         for k, (a, b) in enumerate(wins):
-            mine = [h for h in seen if a <= h[0] <= b]
-            at = lambda h: S.bands([x[1] for x in mine], [x[2] for x in mine], h, caps[k])
-            fits.append({"lower": at(tall[2 * i][k])["lower"], "top": at(tall[2 * i + 1][k])["top"]})
-        rest = [k for k in range(len(fits)) if not spec[k].get("headline")]
-        head = {k: f["top"] if f["top"] is not None else f["lower"] for k, f in enumerate(fits) if spec[k].get("headline")}
-        put = lambda t: [head[k] if k in head else t[k] for k in range(len(fits))]      # a headline sits high when it can
-        for band in ("lower", "top") if all(t is not None for t in head.values()) else ():
-            if all(fits[k][band] is not None for k in rest):                 # one place for the whole short when it can be
-                far = max([fits[k][band] for k in rest], default=0)
-                one = band == "top" or all(far + tall[2 * i][k] <= S.UI_BOTTOM for k in rest)
-                return {"tops": put([far if one else f[band] for f in fits]), "line_px": px,
-                        "band": band if rest else "top" if fits[0]["top"] is not None else "lower"}
-        if all(f["lower"] is not None or f["top"] is not None for f in fits):
-            return {"tops": put([f["lower"] if f["lower"] is not None else f["top"] for f in fits]), "line_px": px, "band": "mixed"}
+            mine = [h[2] for h in seen if a <= h[0] <= b]
+            room.append(S.chest(mine, max(tall[2 * i][k], tall[2 * i + 1][k]), caps[k]))
+        if all(room):
+            lo, hi = max(r[0] for r in room), min(r[1] for r in room)        # one place for the whole short when it can be
+            return {"tops": [(lo + hi) // 2 if lo <= hi else sum(r) // 2 for r in room], "line_px": px, "band": "chest"}
     try:
         zoom = float(json.loads((proj / "manifest.json").read_text())["stages"]["reframe"]["zoom"])
     except (OSError, KeyError, TypeError, ValueError):
@@ -389,6 +487,8 @@ def place(proj, words, spec, wins, line_px, theme):
 
 
 def main():
+    if sys.argv[1:] == ["--pictures"]:
+        print("\n".join(looks.pictures())); return 0
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project", type=Path)
     ap.add_argument("cards", type=Path)
@@ -437,6 +537,11 @@ def main():
     if where.get("error"):
         print(json.dumps(where)); return 2
     line_px = where.get("line_px", line_px)
+    if where.get("captions_y") is not None:
+        f = proj / "10_WORK" / "caption_preset.json"
+        P = json.loads(f.read_text())
+        P["layout"]["y_percent_from_top"] = P.setdefault("_studio", {})["y"] = where["captions_y"]
+        f.write_text(json.dumps(P, indent=2))
     page = build_html(words, spec, a.card_top if a.card_top is not None else (where.get("tops") or [1225])[0],
                       line_px, theme, where.get("tops"))
     out = proj / "10_WORK" / "motion" / "anim.html"

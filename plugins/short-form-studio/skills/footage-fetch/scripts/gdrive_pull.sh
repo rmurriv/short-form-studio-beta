@@ -24,6 +24,13 @@ else
 fi
 echo "[gdrive_pull] client=$CLIENT type=$TYPE id=$ID"
 
+# --- no Drive connection (rclone): one file shared by link needs none ---
+LINKED=no
+if ! { command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -q '^gdrive:'; }; then
+  [[ "$TYPE" == folder ]] && { echo "[gdrive_pull] ABORT: a folder needs the Google Drive connection (setup_check.py --drive)"; exit 3; }
+  LINKED=yes
+fi
+
 # --- disk gate ---
 # portable (macOS df -g isn't in Git Bash on Windows): ask Python for the free space
 PY=$(command -v python3 || command -v python)
@@ -37,6 +44,7 @@ if [[ "$TYPE" == folder ]]; then
     echo "[gdrive_pull] ABORT: need ~${NEED_G}G, have ${FREE_G}G — free space or use an external SSD"; exit 3
   fi
 fi
+[ "$LINKED" = yes ] && MIN_FREE_G=3
 if [ "${FREE_G:-0}" -lt "$MIN_FREE_G" ]; then
   echo "[gdrive_pull] ABORT: only ${FREE_G}G free (<${MIN_FREE_G}G) — free space first"; exit 3
 fi
@@ -58,6 +66,9 @@ if [[ "$TYPE" == folder ]]; then
     --transfers=8 --multi-thread-streams=8 --multi-thread-cutoff=100M \
     --drive-acknowledge-abuse --stats=10s --stats-one-line -v --log-file="$LOG"
   RC=$?
+elif [ "$LINKED" = yes ]; then
+  "$PY" "$_HERE/drive_file.py" "$ID" --out "$DEST"; RC=$?
+  [ "$RC" = 0 ] || { echo "[gdrive_pull] FAILED: say what \"tell_the_user\" says; don't keep retrying"; exit "$RC"; }
 else
   rclone backend copyid gdrive: "$ID" "$DEST/" --multi-thread-streams=8 \
     --drive-acknowledge-abuse --stats=10s --stats-one-line -v --log-file="$LOG"

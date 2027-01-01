@@ -27,6 +27,8 @@ There is no screen here: where SKILL.md says `open <file>`, send the file to the
 
 ## Getting videos in
 - **YouTube link or an existing OpusClip project:** nothing to download; use these first.
+- **Google Drive link to one video** ("Anyone with the link"): `gdrive_pull.sh` (SKILL.md) works here without any Drive connection.
+  Exit 3 = Google's own download limit, which can last a day: ask for the video as an attachment straight away.
 - A shorter file on a direct link: download it, then `opusclip_create_upload_link`. Send exactly the headers its
   answer lists in `required_headers`.
 - YouTube may refuse this machine (it blocks many data centres). That stops only the storyboard screenshots and

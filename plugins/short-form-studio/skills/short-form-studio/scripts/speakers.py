@@ -207,6 +207,36 @@ def bands(head_tops, chins, card_h, captions=None):
             "top": TOP_BAND if TOP_BAND + card_h + HAIR_GAP <= head and clear(TOP_BAND) else None}
 
 
+def chest(chins, card_h, captions=None):
+    """(highest, lowest) top px for a card between the chin and the captions, or None. Only used when neither band() fits:
+    a wide shot has the head near the top and the captions where the lower third would be."""
+    if captions is None or not len(chins):
+        return None
+    lo, hi = int(np.percentile(chins, 95)) + GAP + GAP // 2, int(captions[0] - GAP / 2 - card_h)
+    return (lo, hi) if lo <= hi else None
+
+
+def detail(proj, fps=1):
+    """How busy the picture is behind the captions, per row of a 480-row picture (a print on a shirt, a microphone)."""
+    rows = []
+    for rgb in frames(framed_video(proj), fps, size=(270, 480)):
+        y = rgb[:, 50:220] @ np.array([.2126, .7152, .0722])
+        rows.append(np.abs(np.diff(y, axis=1)).mean(1))
+    return np.mean(rows, 0) if rows else np.zeros(480)
+
+
+def raised(chins, size, rows):
+    """Caption centre (% of height) that frees the lower third for graphics: under the chin, where the picture is
+    calmest; None when the chin is too low for both."""
+    if not len(chins):
+        return None
+    half = .55 * size
+    lo = int(np.ceil((float(np.percentile(chins, 95)) + CHIN_GAP + half) / 19.2))
+    hi = int((LOWER_TOP - GAP / 2 - size) / 19.2)
+    busy = lambda y: float(rows[int((y * 19.2 - half) / 4):int((y * 19.2 + half) / 4)].mean())
+    return float(min(range(lo, hi + 1), key=busy)) if lo <= hi else None
+
+
 def safe_zone(head_tops, chins, card_h, captions=None):
     """Where a graphic card of height card_h fits for the whole short: the lower third (default), else the top band
     above the head, else None."""

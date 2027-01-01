@@ -9,7 +9,8 @@ that fixes it. Claude explains the report to the user and runs the fixes ONLY af
     python3 setup_check.py --drive    # also check Google Drive download support (rclone)
 
 Everything Python-side lives in ONE private environment: ~/.short-form-studio/venv
-Mac (Apple Silicon or Intel) installs through Homebrew; Windows 10/11 through winget (built into Windows).
+Mac (Apple Silicon or Intel) installs through Homebrew. Windows is not supported for now (Dec 31, 2026): its winget
+commands below are kept for a later version.
 Linux (Ubuntu / Debian: Claude cloud sessions) installs through apt; references/cloud_session.md has the rest.
 On Windows, Claude Code runs commands in Git Bash, so the fix commands below are written for it.
 """
@@ -24,6 +25,7 @@ VPY = VENV / ("Scripts/python.exe" if WIN else "bin/python3")
 REQ = PLUGIN_ROOT / "requirements.txt"
 CAPTION_FONTS = PLUGIN_ROOT / "skills" / "caption-clips" / "fonts"
 LINUX_FONTS = Path.home() / ".local" / "share" / "fonts" / "short-form-studio"
+sys.dont_write_bytecode = True      # leave no __pycache__ in the plugin folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import browser
 
@@ -55,7 +57,7 @@ def main():
     apt = ""
 
     if not (mac or WIN or linux):
-        report.append(item("platform", False, "This version runs on a Mac, Windows 10/11, or Ubuntu/Debian Linux.",
+        report.append(item("platform", False, "This version runs on a Mac or in a Claude cloud session.",
                            "Other systems aren't supported yet.", None, True))
 
     if WIN:
@@ -132,7 +134,7 @@ def main():
     chrome_ok = False
     if pkgs_ok:
         code, _ = run([str(VPY), "-c",
-                       f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); import browser\n"
+                       f"import sys; sys.dont_write_bytecode = True; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); import browser\n"
                        "from playwright.sync_api import sync_playwright as s\n"
                        "with s() as p: b=browser.launch(p); b.close()"], timeout=120)
         chrome_ok = code == 0

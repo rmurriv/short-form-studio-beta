@@ -24,8 +24,8 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    MCP servers allowed, **no setup script** (step 3 installs the tools here), and all of these allowed hosts in
    that one call: huggingface.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, us.aws.cdn.hf.co, cas-bridge.xethub.hf.co,
    cdn.playwright.dev, playwright.download.prss.microsoft.com, drive.google.com, drive.usercontent.google.com.
-   Before the card appears, tell them in one sentence: "This sets up a private workspace for your videos. Tap
-   Approve." If the environment is created but this session could not move onto it, add the same full host list
+   Before the card appears, tell them: "**Tap Approve on the next card.** It sets up a private workspace for your
+   videos, and nothing happens until you tap it." Make it the last thing you write before the card. If the environment is created but this session could not move onto it, add the same full host list
    to the current environment in **one** update_environment call (never one host at a time), with the same
    one-sentence explanation.
 3. Run `SFS_NO_REMOTION=1 bash scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
@@ -40,7 +40,10 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
 
 ## 4. Getting the video in
 - Best: the tester attaches the video file to their message (iPhone or Android clips are fine).
-- Also fine: a Google Drive link set to "Anyone with the link".
+- Also fine: a Google Drive link set to "Anyone with the link" (`gdrive_pull.sh`, as SKILL.md says). If it stops, tell them at once
+  what its `tell_the_user` says and ask them to attach the video. Never wait and retry without telling them.
+- Run `footage_check.py shots <video> --words <words> --out <jpg>` before you plan the cut and look at the sheet. If a second
+  person appears, say so in the plan: when, and whether they speak.
 - A YouTube link only works through OpusClip (section 7). Without it, ask for the video file instead.
 - If no video arrived, say so and walk them through attaching it.
 - **Edit the file directly on this machine** (the local route in SKILL.md), even though this is a cloud session. Skip
@@ -63,28 +66,33 @@ On later videos ask only "Same style as last time?"
 ## 6. Style rules for every beta video
 Apply `beta/general-rules.md` on top of the editor's universal default profile. For a phone clip where someone
 reads a script to camera (the usual beta video), these matter most:
-- Keep the speaker full screen the whole time. **Few graphics, but every one moves well**: two to four simple rounded
-  cards, each blurring into focus as it rises into place with easy ease, building line by line
-  on the spoken words. Build them with the editor's `cards.py`, after the caption height is set: it places them clear
+- Keep the speaker full screen the whole time. **Few graphics, but every one moves well**: two to four, one idea at a
+  time, each blurring into focus as it rises into place with easy ease on the spoken words. Use the three looks (a card's
+  `"beats"`), never a plain white box with a list: a **number** or step = huge text, no box; **something you can picture** = a moving
+  drawing with one or two words; **a key term to explain** = the glass card, with a definition the tester has seen and OK'd.
+  Don't just repeat the caption: prefer a drawing where one fits. Build them with the editor's `cards.py`, after the caption height is set: it places them clear
   of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
-  nothing fits, do what its `fix` says (usually two short lines per card); never place one over the head. Never
+  nothing fits, do what its `fix` says (usually shorter text); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
 - **Remotion** (the editor's optional extra graphics tool) stays off unless the tester asks for graphics the cards can't
   make, such as an animated app screen or a chart that draws itself. Then say the **Remotion notice** from SKILL.md Step 0
   in full, and only after a clear yes run `motion/remotion.py setup` and follow `references/remotion.md`. No yes, no Remotion.
 - Phone clips are often HDR. The editor turns them into normal colour at the first cut, so never judge the colour from stills
   taken straight from the tester's file, and never treat HDR as Log.
+- Run `footage_check.py picture <video> --out <jpg>` on every clip before the first cut. **Flat** footage is always converted (set
+  `stages.grade.profile` as it says, and no `"filter"`). **Dark**: show them the picture and recommend the brighter one (`stages.grade.lift`).
 - Call to action: if they gave one, put it in the last card's `"cta"` (for example "Follow for more", 26 characters at
   most). It takes the place of that card's small label for the last two seconds. Never make it an extra line.
 - Captions appear word by word as spoken, each word blurring into focus as it rises (the editor's default: build the
   preset with `profile.py caption-args` and add `--size 116`). Size 116 and this height replace the profile's own numbers. Three words at a time (a fourth joins when it would be left alone), plain white with a soft shadow,
   clear of the chin: start at `--y 66`, run `engine.py <clip project> --to zoom`, then `speakers.py caption-height
-  <clip project> --apply`, which moves them down when the chin is lower. Look at a frame too. One height for the whole clip. The editor keeps long
+  <clip project> --apply`, which moves them down when the chin is lower. On a wider shot `cards.py` then moves them up under the
+  chin, so the graphics get the lower third: leave them there. Look at a frame too. One height for the whole clip. The editor keeps long
   lines out from under the app buttons by itself. Mark two to four key phrases as `payoff` (every word of each); they glide in slower.
 - Captions keep normal sentence case, commas, question marks and apostrophes by themselves. Check they did.
 - Gentle zooms are on by default: run `zoom_plan.py` before the render.
 - Run `motion_check.py` on the finished short. Never show a video that fails it.
-- Colour: leave the footage as it is (`stages.grade.filter` = `"null"`) unless the tester asks for a look.
+- Colour: otherwise leave the footage as it is (`stages.grade.filter` = `"null"`) unless the tester asks for a look.
 - Final sound: set `stages.mix.voice_lufs` to the profile's -14 in the manifest before the render, and leave `limiter` out. The
   editor measures and adjusts by itself; check that the finished file is about -14 LUFS with peaks under -1 dB.
 - Sounds on the graphics: skip them. They need a sound kit, and a new tester has none. Add them only if the tester

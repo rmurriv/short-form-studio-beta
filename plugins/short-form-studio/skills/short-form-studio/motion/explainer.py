@@ -514,7 +514,7 @@ def hold_captions(proj, scenes, write=True):
             segs.append({**g, "start_i": i})
     near = lambda a, b: max([HOLD_Y / 100] + [g["safe_y_pct"] for g in base if g["start_i"] <= b + 1 and g["end_i"] >= a - 1])
     held = [near(a, b) for a, b in cuts]
-    segs = sorted(segs + [{"start_i": a, "end_i": b, "safe_y_pct": y} for (a, b), y in zip(cuts, held)], key=lambda x: x["start_i"])
+    segs = sorted(segs + [{"start_i": a, "end_i": b, "safe_y_pct": y, "hold": True} for (a, b), y in zip(cuts, held)], key=lambda x: x["start_i"])
     lay.write_text(json.dumps({"meta": {"fps": fps}, "segments": segs, "talker": base}, indent=1))
     cap["layout"] = str(lay)
     mp.write_text(json.dumps(m, indent=2))

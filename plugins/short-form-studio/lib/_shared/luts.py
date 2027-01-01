@@ -66,6 +66,23 @@ def _q(path: str) -> str:
     return "'" + str(path).replace("\\", "/").replace("'", r"'\''").replace(":", r"\:") + "'"
 
 
+LIFT_MAX = 1.0
+
+
+def lift_curve(amount):
+    """(in, out) points of the brightening curve, 0-1. A gamma curve, eased near black so shadow noise isn't pulled up."""
+    k = max(0.0, min(LIFT_MAX, float(amount or 0)))
+    xs = (0, .03, .06, .09, .12, .18, .25, .4, .55, .7, .85, 1)
+    return xs, [x + (x ** (1 / (1 + k)) - x) * min(1.0, x / 0.12) if x else 0.0 for x in xs]
+
+
+def lift_filter(amount) -> str:
+    """Brighter midtones for a dark clip: black stays black and highlights are kept. amount 0-1; "" for none."""
+    if float(amount or 0) < 0.02:
+        return ""
+    return "curves=all='" + " ".join(f"{x:g}/{y:.4f}" for x, y in zip(*lift_curve(amount))) + "'"
+
+
 def filter_chain(profile="rec709", lut=None, strength=1.0) -> str | None:
     """ffmpeg -vf chain for this footage + look, or None when nothing needs doing."""
     profile = norm_profile(profile)

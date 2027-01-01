@@ -517,7 +517,7 @@ def main() -> int:
             fps = ld.get("meta", {}).get("fps", 30.0)
             layout_segs = [
                 {"t0": s["start_i"] / fps, "t1": (s["end_i"] + 1) / fps,
-                 "y": int(round(H * float(s["safe_y_pct"])))}
+                 "y": int(round(H * float(s["safe_y_pct"]))), "hold": bool(s.get("hold"))}
                 for s in ld.get("segments", [])
             ]
             # Only record a Y transition when the jump is significant enough
@@ -536,7 +536,7 @@ def main() -> int:
             half_frame = 0.5 / fps
             for i in range(1, len(layout_segs)):
                 prev, cur = layout_segs[i - 1], layout_segs[i]
-                if abs(prev["y"] - cur["y"]) >= MIN_Y_JUMP:
+                if abs(prev["y"] - cur["y"]) >= MIN_Y_JUMP and not (prev["hold"] or cur["hold"]):
                     layout_transitions.append((max(0.0, cur["t0"] - half_frame), prev["y"], cur["y"]))
             print(f"layout: {len(layout_segs)} segments, Y range "
                   f"{min(s['y'] for s in layout_segs)}-{max(s['y'] for s in layout_segs)} px"
@@ -553,12 +553,23 @@ def main() -> int:
                 return s["y"]
         return layout_segs[-1]["y"]  # past-end → hold last segment
 
+    def held_y(t0: float, t1: float):
+        """The height of a full-screen scene (motion/explainer.py, "hold") this caption touches, or None. A scene isn't a
+        camera cut: a caption on screen as it opens or closes keeps one height, the scene's, from its first frame to its last."""
+        return max((s["y"] for s in layout_segs or [] if s["hold"] and min(t1, s["t1"]) - max(t0, s["t0"]) > 0.02), default=None)
+
     def transition_in(t0: float, t1: float):
         """Return the first layout transition (time, y_before, y_after) within [t0, t1), or None."""
+        if held_y(t0, t1) is not None:
+            return None
         for tr in layout_transitions:
             if t0 < tr[0] < t1:
                 return tr
         return None
+
+    def cue_y(t0: float, t1: float) -> int:
+        held = held_y(t0, t1)
+        return y_at((t0 + t1) / 2.0) if held is None else held
 
     CX = W // 2
     fax = P.get("italic_fax", -0.12)  # NEGATIVE = forward/right lean; positive leans LEFT in libass
@@ -819,7 +830,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 bubble_ev.append(f"Dialogue: 0,{ts(st)},{ts(cut_t)},the reference editor,,0,0,0,,{{\\an7\\pos({_bx:.0f},{y_before - _bh/2:.0f}){_btags}}}{bub_draw}")
                 bubble_ev.append(f"Dialogue: 0,{ts(cut_t)},{ts(en)},the reference editor,,0,0,0,,{{\\an7\\pos({_bx:.0f},{y_after - _bh/2:.0f}){_btags}}}{bub_draw}")
         else:
-            Y_cue = y_at((st + en) / 2.0)
+            Y_cue = cue_y(st, en)
             if bub_draw:
                 _bx = CX - _bw / 2.0
                 bubble_ev.append(f"Dialogue: 0,{ts(st)},{ts(en)},the reference editor,,0,0,0,,"
@@ -859,7 +870,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     for s0, s1 in zip(edges, edges[1:]):
                         if ts(s0) == ts(s1):
                             continue
-                        y = (tr[1] if s0 < tr[0] else tr[2]) if tr else y_at((st + en) / 2.0)
+                        y = (tr[1] if s0 < tr[0] else tr[2]) if tr else cue_y(st, en)
                         ms = max(1, int(round((s1 - s0) * 1000)))
                         a0, a1 = (f"&H{int(round(255 * (1 - o))):02X}&" for o in (o0, o1))
                         fade = f"\\alpha{a0}" + (f"\\t(0,{ms},\\alpha{a1})" if a0 != a1 else "")
@@ -886,7 +897,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # under-caption gloss for any glossed word in this cue
         gtxt = next((gloss[str(i)] for i in ch if str(i) in gloss), None)
         if gtxt:
-            Y_g = y_at((st + en) / 2.0) + gloss_dy
+            Y_g = cue_y(st, en) + gloss_dy
             gpre = (f"{{\\an5\\pos({CX},{Y_g})\\fn{gloss_font}\\b{BOLD}{TRACKING_TAG}\\i0\\fs{gloss_fs}"
                     f"\\1c&H00FFFFFF&\\shad{shad}\\blur{blur}\\4c{ass_color(sh_c)}\\4a&H{sh_a:02X}&"
                     f"\\3c{ass_color(stroke_c)}\\1a&H28&\\t(0,120,\\1a&H00&)}}")

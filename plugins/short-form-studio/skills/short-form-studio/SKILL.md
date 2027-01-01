@@ -38,7 +38,7 @@ it replaces a setting (the caption font is one).
    that changes the result is answered. If an answer is missing, make the most reasonable choice,
    say which choice you made in one line, and carry on.
 4. **Show, don't describe.** Before full renders, show a still or a short preview. Open images
-   and videos for the user with `open <file>` (Mac) or `start "" "<file>"` (Windows) so they appear on screen.
+   and videos for the user with `open <file>` so they appear on screen (cloud sessions: `references/cloud_session.md`).
 5. **Ask before installing, downloading or deleting anything.** Explain what and why in one line.
 6. **Short status lines.** One line per step ("Transcribing — about 2 minutes"). No walls of text.
 7. **Never invent** quotes, numbers or statistics — on cards, in captions, or in summaries.
@@ -53,16 +53,10 @@ it replaces a setting (the caption font is one).
 ```bash
 PLUGIN="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "<this SKILL.md>")/../.." && pwd)}"
 SFS="$PLUGIN/skills/short-form-studio"
-source ~/.short-form-studio/venv/bin/activate 2>/dev/null \
-  || source ~/.short-form-studio/venv/Scripts/activate   # Mac | Windows: every command below runs inside this
+source ~/.short-form-studio/venv/bin/activate      # every command below runs inside this
+export PYTHONDONTWRITEBYTECODE=1                   # leaves no stray folders in the plugin
 export VIBE_TRANSCRIPTION_BACKEND=local            # local Whisper — no accounts or API keys
 ```
-
-**Windows (10/11):** Claude Code runs these commands in Git Bash, so everything below works as written, with
-three differences: the environment is activated from `venv/Scripts/activate` (above); show files with
-`start "" "<file>"` instead of `open <file>` (folders too); and the user installs tools with winget (the setup
-check gives the exact commands). The Mac's hardware encoder isn't there, so renders use the standard encoder —
-a little slower, same result.
 
 Engine pieces you will call (all bundled in this plugin):
 
@@ -156,13 +150,13 @@ so call it every time — never mention it, never ask an extra question for it. 
      (`~/.claude/skills/remotion-*/SKILL.md`).
    - Items with `user_must_do_it: true` (Homebrew, connecting Google Drive, freeing disk space) need
      the user: give them the exact steps from the how-to guide, one at a time, and wait.
-   - Homebrew asks for the Mac password in Terminal — the user must type it themselves. On Windows, winget may
-     show a permission prompt; the user clicks Yes. After installing a tool, Claude Code must be restarted to see it.
+   - Homebrew asks for the Mac password in Terminal — the user must type it themselves.
    - Connecting Google Drive opens a browser window; tell them to sign in and click Allow.
 5. The first transcription downloads the Whisper model (about 1.6 GB on Apple Silicon, 500 MB on Intel; one time). Warn them once.
 
-This version supports **Mac, Windows 10/11, and Claude cloud sessions** (Ubuntu Linux). On anything else, say so
-kindly and stop. **In a cloud session (`CLAUDE_CODE_REMOTE` is `true`) read `references/cloud_session.md` now:** it
+This version supports **Mac and Claude cloud sessions** (Ubuntu Linux; also from a phone or any browser). On a Windows
+PC, say kindly that it's Mac only for now and that it also works in a cloud session at claude.ai/code, and stop. On
+anything else, say so kindly and stop. **In a cloud session (`CLAUDE_CODE_REMOTE` is `true`) read `references/cloud_session.md` now:** it
 covers setup, showing files, getting finished videos out and saving the owner's notes.
 
 ## Step 0b — Choose the route: cloud (OpusClip) or local
@@ -304,7 +298,11 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
   normal colour by itself, so judge the picture on the cut, never on stills taken straight from the source. Normal → `"profile": "rec709"`;
   Apple Log or Apple Log 2 → `"profile": "applelog"`; Sony S-Log3 → `"profile": "slog3"`. Other log formats
   (Canon, Panasonic, DJI…) aren't supported yet: say so, and suggest they export a normal-video version first.
+  **Every new source: `footage_check.py picture <video> --out <project>/10_WORK/picture.jpg`** (seconds, free). `"flat": true` =
+  a Log recording: look at the picture it saves, and set the `"profile"` it suggests. `"dark": true` = the face is too dark for a
+  phone: show the picture (as filmed, converted, brightened), recommend the brighter one, and on a yes set its `"lift"`.
 - Grade (all in `stages.grade`):
+  - `"lift": 0.1–1.0` brightens a dark clip on top of any choice below, `"filter": "null"` included.
   - None → normal footage: `"filter": "null"`. **Log footage: never "null"** — set only `"profile"`; the engine
     converts it to normal video (neutral, no look). Otherwise the short comes out grey and flat.
   - Library look → run `luts.py preview` on their source (pick a time where the face is well lit), `open` the sheet,
@@ -332,7 +330,8 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
 
 ### 1. Footage and transcription  (Part 1 §1)
 
-- **Drive link:** run `gdrive_pull.sh <client> <link> <slug>` (it checks space, downloads with
+- **Drive link:** (a single file set to "Anyone with the link" needs no Drive connection; if it stops, say what
+  `tell_the_user` says instead of retrying for hours) run `gdrive_pull.sh <client> <link> <slug>` (it checks space, downloads with
   resume, verifies the file, and creates the project). **Uploaded file:** `new_project.sh <client> <slug>`
   then *copy* the file into `00_SOURCE/` (never move or edit the original).
 - **Check the footage first:** `footage_check.py scan <every video>`. It changes nothing.
@@ -352,6 +351,9 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
 ### 2. Clip selection  (Part 1 §2)
 
 - Read the clip-selection playbooks listed above, then read the transcript in context.
+- `footage_check.py shots <video> --words <source_words.json> --out <jpg>` on footage cut from several cameras or a podcast, and
+  look at the sheet. More than one view: say who appears and when in the plan. Never put a line on screen over someone who
+  isn't saying it: leave that stretch out, or keep the two together. Ask when you can't tell who speaks.
 - Propose candidates in plain English — for each: the **opening line** (exact words), the
   **ending line**, the length, and **one sentence on why it works**. Number them.
 - Ask the user to pick (multi-select). For each pick, confirm anything you plan to remove or reorder.
@@ -362,8 +364,7 @@ Record the answers in `<project>/_project.md`. Map them to the engine:
 
 For each chosen clip:
 1. Make its own project: `new_project.sh <client> <slug>-clip01` and link the source:
-   `ln -s "<first project>/00_SOURCE/<file>" "<clip project>/00_SOURCE/"`. (On Windows, Git Bash's `ln -s` makes a full copy of
-   the file: fine for short sources; for long ones, say it uses extra disk space.)
+   `ln -s "<first project>/00_SOURCE/<file>" "<clip project>/00_SOURCE/"`.
 2. `init_manifest.py <clip project> --pipeline single` → creates `manifest.json` + `10_WORK/cuts.json`.
 3. Write `10_WORK/cuts.json` — content cuts at sentence/clause boundaries, source times in seconds:
    `{"segments":[{"in":12.34,"out":19.80,"text":"<words>","label":"hook"}, ...]}`
@@ -399,7 +400,8 @@ For each chosen clip:
      `words` is `10_WORK/words_cut.json`, never `source_words.json` or `spice_norm.json`.
    - `engine.py <clip project> --to zoom`, then `speakers.py caption-height <clip project> --apply`: finds the chin in
      the framed picture and moves the captions down when they would cover it. With several shots, each shot gets its own height. Do it on every clip. If it says
-     `"ok": false`, there is no room under the chin at this size: make the captions smaller.
+     `"ok": false`, there is no room under the chin at this size: make the captions smaller. On a wide shot `cards.py` may later
+     move them higher to free the lower third for the graphics (`"captions_y"` in its output): leave them there.
    - Sound: `stages.mix.voice_lufs` = `audio.voice_lufs` from `profile.py load "<client>"`. The mix stage measures the
      result and adjusts until it is there with peaks under -1 dB; it prints `CHECK THIS` if it couldn't.
 7. `engine.py <clip project>` → reframe → grade → captions → mix → leadfix → delivers
@@ -466,6 +468,12 @@ borrowing" before the beat map.
    A beat that shows an app screen, a process or a chart can be made with Remotion instead (`references/remotion.md`).
    Don't ask where the cards go: `cards.py` finds the free space (lower third, else above the head) in the framed
    picture. If it says nothing fits, do what its `fix` says; never place a card over the head.
+   **Three looks, one job each** (a card's `"beats"`, see `cards.py --help`; use these rather than a plain box with lines):
+   a **number** (a step, a price, a result) is huge text with no box; **something you can picture** (saving, a house, growth) is a
+   moving drawing with one or two words (`cards.py --pictures` lists them); **a key term the viewer may not know** is a glass
+   card with the word and a plain definition. Mix them by what is being said: steps can open on the number and switch to a
+   drawing where the step is something you can see. A definition nobody says must be right: show it to the user first.
+   A client's saved graphics style still wins.
    `cards.py` works on both routes: it sets `stages.mograph.html`, and `engine.py <clip project>` then builds the cards
    into the short under the captions. Prefer it; use `render_frames.py final` only for graphics on a finished video.
 4. **Style frames (Step 4):** copy `$SFS/motion/template.html` → `10_WORK/motion/anim.html`, set the

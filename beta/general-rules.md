@@ -5,13 +5,14 @@ universal default profile. A tester's own request always wins over a rule here.
 
 ## Script-read phone videos (the usual beta video)
 - Keep the speaker full screen the whole time and put graphics over the top. Few graphics
-  (simple cards, clear of the head and the captions), but every one moves well: still cards that only fade in feel static and AI-made.
+  (clear of the head and the captions), but every one moves well: still cards that only fade in feel static and AI-made.
 - Never clip a line's last word. Leave about 0.3 s after each line and about 0.12 s before it, so the cuts
   don't feel rushed. The video itself opens straight on the voice.
 - Captions appear word by word as spoken, three words at a time (a fourth joins when it would be left alone), each word blurring into focus as it rises into
   place (plain white, soft shadow, commas kept). Two to four key phrases glide in more slowly.
-- Give overlay cards soft rounded corners (about 40 px, or pill shapes). They blur in with easy ease and build line by
-  line on the spoken words; never sharp boxes that pop on, never a plain fade.
+- Graphics take the look that fits what is said: a number or step is huge text with no box, something you can picture is a
+  moving drawing, a key term is explained on a glass card. No plain white boxes. They blur in with easy ease on the spoken
+  words; never sharp boxes that pop on, never a plain fade.
 - Add gentle zooms: a slow push on key phrases and a small step on jump cuts, never across a cut.
 
 ## Length and structure
@@ -34,8 +35,7 @@ universal default profile. A tester's own request always wins over a rule here.
 - On-screen text uses the fewest, simplest words, names the result rather than the feature, and matches a real
   moment in the video. Take the angle the video already carries (pain, benefit, curiosity, story or number).
 - Never state a misconception as fact on a graphic: show it as wrong.
-- Centre and balance text in cards, and vary what the cards hold within a video (one line, two
-  lines, a numbered list, a big title). Emojis stay small, inside a card or
+- Centre and balance the text, one idea on screen at a time, and vary the looks within a video. Emojis stay small, inside a card or
   pill.
 - Add a written headline only when the spoken opening is weak or needs context, and the video must pay it off.
   When one is used, offer the best 3 options, the recommended one first.

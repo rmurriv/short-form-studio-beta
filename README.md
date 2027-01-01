@@ -14,7 +14,12 @@ What's here:
 
 Nothing is ever posted for you. Finished videos come back to you in the chat.
 
-## New in Beta 3 (editor version 3.0.2)
+## New in Beta 3 (editor version 3.0.3)
+- Numbers, things you can picture and key terms each get their own graphics look, instead of plain white boxes.
+- Captions move up when the graphics need the room, and stay clear of the face and any print on a shirt.
+- Grey, flat or dark clips are spotted, and you see a comparison before anything changes.
+- If someone else appears in the footage, you're told in the plan.
+- Google Drive links shared with "Anyone with the link" work without any setup.
 - iPhone HDR videos keep their natural colour instead of turning grey.
 - Every caption, card and zoom moves smoothly, and Claude checks that before you see the video.
 - Captions keep up with fast talkers, and videos open straight on your voice.

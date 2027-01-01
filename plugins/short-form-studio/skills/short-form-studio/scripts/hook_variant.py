@@ -83,9 +83,10 @@ def card_in_b(card, a_words, b_words):
         return card
     start, end = ref(card["start"]), ref(card["end"])
     lines = [[text, ref(on)] for text, on in card.get("lines", [])]
-    if start is None or end is None or any(on is None for _, on in lines):
+    beats = [{**b, "on": ref(b["on"])} for b in card.get("beats", [])]
+    if start is None or end is None or any(on is None for _, on in lines) or any(b["on"] is None for b in beats):
         return None
-    return {**card, "start": start, "end": end, **({"lines": lines} if lines else {})}
+    return {**card, "start": start, "end": end, **({"lines": lines} if lines else {}), **({"beats": beats} if beats else {})}
 
 
 def cmd_make(a):

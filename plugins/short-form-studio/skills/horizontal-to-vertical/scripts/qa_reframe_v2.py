@@ -59,7 +59,7 @@ if VIBE_SHARED not in _sys.path:
     _sys.path.insert(0, VIBE_SHARED)
 # ── end bootstrap ──
 import cv2, numpy as np, subprocess, argparse, sys, os
-sys.path.insert(0, VIBE_SHARED); from fast_encode import encoder_args
+sys.path.insert(0, VIBE_SHARED); from fast_encode import encoder_args; import colour_tags
 
 PRESETS = {
     "talking-head":  {"zoom": 1.6, "eye_y": 0.25, "roi": [0.20, 0.05, 0.80, 0.70],
@@ -330,7 +330,7 @@ else:
 _cut_set = set(_cut_frames) | {c + 1 for c in _cut_frames}
 ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
     "-s", f"{OW}x{OH}", "-r", f"{fps}", "-i", "-", "-i", a.inp, "-map", "0:v", "-map", "1:a?",
-    *encoder_args(OW, OH, "ffmpeg", tier="intermediate"),
+    *colour_tags.write_args(a.inp), *encoder_args(OW, OH, "ffmpeg", tier="intermediate"),
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
 def _render_frame(crop):
     if a.pullback > 0:                                     # zoom out: subject at (1-pullback), soft-blurred fill behind

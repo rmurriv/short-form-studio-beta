@@ -280,6 +280,7 @@ For each pick (projects can run in parallel, up to 10 at once):
      the cards itself, clear of the head (hair included), the captions and the apps' buttons: the lower third when it
      is free, else the band above the head (close-ups, selfies). It makes the lines a little smaller when that is
      enough; when nothing fits it stops and its `fix` says what to change. Don't pass `--card-top` to get past that.
+     Pick each card's look by what is said, with `"beats"` (SKILL.md Part 2, "Three looks"): number, picture or term.
      `--accent "#RRGGBB"` sets the accent when the client has no saved one. One entry per
      card (start/end phrase from the storyboard, eyebrow, title, lines that pop on their words). It times every card
      on `words_cut.json`, refuses any card under 3 s on screen, writes `10_WORK/motion/anim.html` and sets

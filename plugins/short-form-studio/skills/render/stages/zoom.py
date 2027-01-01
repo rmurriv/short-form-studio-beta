@@ -25,7 +25,7 @@ _SHARED = str(Path(__file__).resolve().parents[3] / "lib" / "_shared")
 if _SHARED not in sys.path:
     sys.path.insert(0, _SHARED)
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"  # 1.0.1: labelled video keeps its exact colours
 LEAD = 0.3              # a push starts this long before its phrase, so it is moving as the words land
 HOLD = 2.2              # no cut within this long after a push has landed -> ease back out
 MIN_MOVE = 0.6          # less room than this before the cut: no push
@@ -111,6 +111,12 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     tags = [x for k, f in (("color_range", "-color_range"), ("color_space", "-colorspace"),
                            ("color_transfer", "-color_trc"), ("color_primaries", "-color_primaries"))
             if info.get(k) not in (None, "", "unknown") for x in (f, info[k])]
+    # The raw frames carry no label, so say what they are on the way in too: otherwise ffmpeg "converts" them to it.
+    label = [f"{name}={info[k]}" for k, name in (("color_range", "range"), ("color_space", "colorspace"),
+             ("color_transfer", "color_trc"), ("color_primaries", "color_primaries"))
+             if info.get(k) not in (None, "", "unknown")]
+    if label:
+        tags = ["-vf", "setparams=" + ":".join(label), *tags]
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(prior), "-map", "0:v:0", "-f", "rawvideo",
                             "-pix_fmt", "yuv420p", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",

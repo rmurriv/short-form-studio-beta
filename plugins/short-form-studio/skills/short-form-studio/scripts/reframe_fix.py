@@ -26,6 +26,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib" / "_shared"))
+import colour_tags
+
 MODEL = Path(__file__).resolve().parents[2] / "horizontal-to-vertical" / "scripts" / "yunet.onnx"
 OUT_W, OUT_H = 1080, 1920
 
@@ -114,7 +117,7 @@ def render_span(source, offset, a, b, who, fps_out, out_path, zoom=1.0):
     times = [offset + a + i / fps_out for i in range(n_out)]
     t0 = times[0] - 0.05
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0, t0):.4f}", "-i", str(source), "-t",
-                          f"{(b - a) + 0.2:.4f}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                          f"{(b - a) + 0.2:.4f}", "-vf", colour_tags.READ, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True).stdout
     src = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
     if not len(src):
@@ -126,7 +129,7 @@ def render_span(source, offset, a, b, who, fps_out, out_path, zoom=1.0):
         sys.exit(f"No face found for '{who}' between {a} and {b} s.")
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
                             f"{OUT_W}x{OUT_H}", "-r", f"{fps_out}", "-i", "-", "-c:v", "libx264", "-preset",
-                            "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", str(out_path)], stdin=subprocess.PIPE)
+                            "veryfast", "-crf", "14", *colour_tags.write_args(source), "-pix_fmt", "yuv420p", str(out_path)], stdin=subprocess.PIPE)
     for fr, (x, y) in zip(frames, cx):
         x0 = int(np.clip(round(x - cw / 2), 0, W - cw))
         y0 = int(np.clip(round(y - ch * 0.38), 0, H - ch))   # eyes a little above the middle, like a portrait

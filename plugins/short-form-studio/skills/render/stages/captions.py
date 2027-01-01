@@ -169,6 +169,8 @@ def run(work_dir, config, inputs, inputs_meta, project, manifest, out_path):
     #   • ALL-split clip: blanket static seam (no close-up to place lower).
     # Escape hatch: captions.split_seam=false.
     preset = config.get("preset")
+    if preset and not Path(preset).is_absolute() and (Path(project) / preset).is_file():      # like words and director
+        preset = str(Path(project) / preset)
     no_layout = bool(config.get("no_layout"))
     layout_file = None
     if config.get("layout"):               # one height per shot, written by speakers.py caption-height

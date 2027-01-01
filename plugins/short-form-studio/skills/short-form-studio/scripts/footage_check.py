@@ -11,6 +11,13 @@ never changed (a fix is a new file or a setting).
   footage_check.py words <video> <words.json> [--fix]
       Long stretches of speech with no words: speech-to-text sometimes skips half a minute. --fix listens to those
       stretches again in short pieces and adds the missing words (the first version is kept as <words>.before.json).
+  footage_check.py picture <video> [--profile applelog|slog3] [--out <compare.jpg>]
+      flat   a flat, grey recording mode (Log): it must be converted, or the short comes out grey. "try" = the setting
+      dark   the face is too dark for a phone screen; "lift" = the stages.grade.lift that fixes it (after any conversion)
+      --out saves a picture of the same moment as filmed and as it would be fixed: look at it, and show the user.
+  footage_check.py shots <video> [--words <words.json>] [--out <sheet.jpg>]
+      Every stretch where the picture changes to another view (often another person), with the words said there, and one
+      picture per view. Run it before planning: a second person belongs in the plan, not in a surprise at the end.
   footage_check.py levels <clip project> [--apply]
       Sentences much quieter than the rest, such as a question asked off camera. --apply brings each up to the
       speaker's level (stages.mix.lift). Run it after words_cut.json is final and the clip is cut.
@@ -260,6 +267,180 @@ def cmd_levels(a):
     return 1 if found and not a.apply else 0
 
 
+# Log never reaches black or white and washes colour out. Normal video has some real black in it (hair, eyes, a shadow), even
+# against a white wall. All 0-255: the darkest and brightest 0.3 % of the picture, and the mean colour strength.
+FLAT_BLACK, FLAT_WHITE, FLAT_COLOUR = 26, 222, 30
+FACE_DARK, FACE_GOAL = 82, 105      # mean brightness of the face
+LIFT_ASK = 0.6                      # the most it asks for by itself: more looks harsh in a room that is meant to be dark
+
+
+def shared(name):
+    """A module of lib/_shared, by its file: scripts/ has a luts.py of its own."""
+    import importlib.util
+    f = Path(__file__).resolve().parents[3] / "lib" / "_shared" / f"{name}.py"
+    if f"sfs_shared_{name}" not in sys.modules:
+        sp = importlib.util.spec_from_file_location(f"sfs_shared_{name}", f)
+        m = sys.modules[f"sfs_shared_{name}"] = importlib.util.module_from_spec(sp)
+        own, sys.modules["luts"] = sys.modules.get("luts"), sys.modules.get("sfs_shared_luts")      # hdr.py says "import luts"
+        try:
+            sp.loader.exec_module(m)
+        finally:
+            sys.modules.pop("luts")
+            if own is not None:
+                sys.modules["luts"] = own
+    return sys.modules[f"sfs_shared_{name}"]
+
+
+def probe_duration(video):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+                                capture_output=True, text=True).stdout.strip().strip(",") or 0)
+
+
+def stills(video, vf="", n=8, width=540):
+    """n pictures spread over the video, as RGB arrays."""
+    import cv2
+    from concurrent.futures import ThreadPoolExecutor
+    dur = probe_duration(video)
+
+    def one(i):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{dur * (i + .5) / n:.3f}", "-i", str(video), "-frames:v", "1", "-vf",
+                              ",".join(x for x in (vf, f"scale={width}:-2") if x), "-f", "image2pipe", "-c:v", "png", "-"],
+                             capture_output=True).stdout
+        im = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR) if raw else None
+        return None if im is None else im[:, :, ::-1].copy()
+    with ThreadPoolExecutor(4) as ex:
+        return [x for x in ex.map(one, range(n)) if x is not None]
+
+
+def luma(rgb):
+    return rgb @ np.array([.2126, .7152, .0722])
+
+
+def looks_flat(pics):
+    """(flat, {black, white, colour}) from pictures as filmed."""
+    y = [luma(p.astype(float)) for p in pics]
+    m = {"black": float(np.median([np.percentile(v, .3) for v in y])), "white": float(np.median([np.percentile(v, 99.7) for v in y])),
+         "colour": float(np.median([(p.max(2).astype(float) - p.min(2)).mean() for p in pics]))}
+    flat = m["black"] >= FLAT_BLACK and m["white"] <= FLAT_WHITE and m["colour"] <= FLAT_COLOUR
+    return flat, {k: round(v) for k, v in m.items()}
+
+
+def faces(pics):
+    """The middle of the biggest face in each picture (no hat, hair or background), as RGB arrays."""
+    import cv2
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import speakers
+    try:
+        cv2.setLogLevel(0)
+    except Exception:
+        pass
+    out = []
+    for im in pics:
+        h, w = im.shape[:2]
+        found = cv2.FaceDetectorYN.create(str(speakers.MODEL), "", (w, h), 0.6, 0.3, 5000).detect(im[:, :, ::-1].copy())[1]
+        if found is None:
+            continue
+        x, y, fw, fh = max(found[:, :4], key=lambda b: b[2] * b[3])
+        cut = im[max(0, int(y + fh * .2)):int(y + fh * .8), max(0, int(x + fw * .2)):int(x + fw * .8)]
+        if cut.size:
+            out.append(cut.astype(float))
+    return out
+
+
+def lift_for(crops):
+    """(face brightness or None, the smallest lift that brings a dark face up, 0 when it is bright enough)."""
+    luts = shared("luts")
+    if not crops:
+        return None, 0.0
+    light = lambda k: float(np.median([luma(np.interp(c / 255, *luts.lift_curve(k)) * 255).mean() for c in crops]))
+    now = light(0)
+    if now >= FACE_DARK:
+        return now, 0.0
+    return now, next((k for k in [x / 20 for x in range(2, 13)] if light(k) >= FACE_GOAL), LIFT_ASK)
+
+
+def cmd_picture(a):
+    luts, hdr = shared("luts"), shared("hdr")
+    base = hdr.vf(str(a.video))                                # HDR looks grey too, and the cut already converts it
+    pics = stills(a.video, base)
+    if not pics:
+        print(json.dumps({"error": "no picture could be read"})); return 2
+    flat, seen = (False, {}) if base else looks_flat(pics)
+    profile = a.profile or ("applelog" if flat else "rec709")
+    chain = ",".join(x for x in (base, luts.filter_chain(profile) or "") if x)
+    fixed = stills(a.video, chain) if chain != base else pics
+    face, lift = lift_for(faces(fixed))
+    out = {"flat": flat, **({"try": {"profile": profile}} if flat else {}), **seen,
+           "face_brightness": None if face is None else round(face), "dark": lift > 0, "lift": lift}
+    if flat:
+        out["note"] = ("Fog or an old camera can look like this too: look at the comparison before you keep the conversion. "
+                       "Filmed on a phone = applelog; a Sony camera = slog3 (--profile slog3).")
+    if a.out:
+        import cv2
+        k = len(pics) // 2
+        up = np.interp(fixed[k] / 255, *luts.lift_curve(lift)) * 255
+        cv2.imwrite(str(a.out), np.hstack([pics[k], fixed[k], up.astype(np.uint8)])[:, :, ::-1])
+        out["compare"] = f"{a.out}: as filmed | converted | brightened"
+    print(json.dumps(out, indent=1))
+    return 1 if flat or lift else 0
+
+
+def views(hists, same=.6):
+    """A number per shot: shots filmed the same way (same person, same background) share one. hists: unit colour histograms."""
+    import cv2
+    kinds, out = [], []
+    for h in hists:
+        near = [cv2.compareHist(h, k, cv2.HISTCMP_CORREL) for k in kinds]
+        if near and max(near) >= same:
+            out.append(near.index(max(near)) + 1)
+        else:
+            kinds.append(h); out.append(len(kinds))
+    return out
+
+
+def cmd_shots(a):
+    import cv2
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import speakers
+    dur = probe_duration(a.video)
+    starts = speakers.shot_starts(a.video)
+    shared("luts")                                             # hdr.py needs it loaded
+    base = shared("hdr").vf(str(a.video))
+
+    def still(t):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(a.video), "-frames:v", "1", "-vf",
+                              ",".join(x for x in (base, "scale=-2:480") if x), "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True).stdout
+        return cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR) if raw else None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:
+        got = [(s, e, im) for (s, e), im in zip(zip(starts, starts[1:] + [dur]), ex.map(still, [(s + e) / 2 for s, e in zip(starts, starts[1:] + [dur])])) if im is not None]
+    if not got:
+        print(json.dumps({"error": "no picture could be read"})); return 2
+    hist = lambda im: cv2.normalize(cv2.calcHist([cv2.cvtColor(im, cv2.COLOR_BGR2HSV)], [0, 1, 2], None, [12, 4, 4], [0, 180, 0, 256, 0, 256]), None).flatten()
+    words = json.loads(a.words.read_text()) if a.words else []
+    words = words["words"] if isinstance(words, dict) else words
+    runs, pics = [], {}
+    for (s, e, im), v in zip(got, views([hist(x[2]) for x in got])):
+        pics.setdefault(v, im)
+        if runs and runs[-1]["view"] == v:
+            runs[-1]["to"] = round(e, 2)
+        else:
+            runs.append({"view": v, "from": round(s, 2), "to": round(e, 2)})
+    for r in runs if words else []:
+        r["said"] = " ".join(w["word"] for w in words if r["from"] <= (w["start"] + w["end"]) / 2 < r["to"])
+    out = {"views": len(pics), "stretches": runs}
+    if len(pics) > 1:
+        out["note"] = ("The picture changes to a different view. Look at the sheet: is it another person, and do they say the words there? "
+                       "Tell the user who appears in the plan, before the cuts are agreed.")
+    if a.out:
+        for v, im in pics.items():
+            cv2.putText(im, str(v), (12, 52), cv2.FONT_HERSHEY_SIMPLEX, 1.8, (0, 255, 255), 5)
+        cv2.imwrite(str(a.out), np.hstack(list(pics.values())[:12]))
+        out["sheet"] = f"{a.out}: one picture per view, numbered"
+    print(json.dumps(out, indent=1))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -267,11 +448,13 @@ def main():
     p = sub.add_parser("fix-sound"); p.add_argument("video", type=Path); p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("words"); p.add_argument("video", type=Path); p.add_argument("words", type=Path); p.add_argument("--fix", action="store_true")
     p = sub.add_parser("levels"); p.add_argument("project", type=Path); p.add_argument("--apply", action="store_true")
+    p = sub.add_parser("picture"); p.add_argument("video", type=Path); p.add_argument("--profile", choices=("rec709", "applelog", "slog3")); p.add_argument("--out", type=Path)
+    p = sub.add_parser("shots"); p.add_argument("video", type=Path); p.add_argument("--words", type=Path); p.add_argument("--out", type=Path)
     a = ap.parse_args()
     if a.cmd == "fix-sound":
         each, mono, c = fix_sound(a.video, a.out)
         print(json.dumps({"fixed": str(a.out), "channels_db": each, "as_one_db": mono, "cancels": c})); return 1 if c else 0
-    return {"scan": cmd_scan, "words": cmd_words, "levels": cmd_levels}[a.cmd](a)
+    return {"scan": cmd_scan, "words": cmd_words, "levels": cmd_levels, "picture": cmd_picture, "shots": cmd_shots}[a.cmd](a)
 
 
 if __name__ == "__main__":

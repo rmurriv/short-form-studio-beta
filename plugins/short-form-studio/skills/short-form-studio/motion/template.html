@@ -49,13 +49,15 @@ body { font-family:var(--font); color:var(--ink); -webkit-font-smoothing:antiali
 
 .card { position:absolute; left:var(--card-left,130px); top:var(--card-top); width:var(--card-width,820px); background:var(--card-bg);
   border-radius:var(--card-radius); border:1.5px solid var(--card-border); box-shadow:var(--card-shadow);
-  padding:40px 44px; opacity:0; transform-origin:50% 100%; }
+  padding:40px 44px; opacity:0; transform-origin:50% 100%; text-align:center; }
+.card.has-cta { padding-top:48px; padding-bottom:32px; }  /* room above and below the call to action */
+.list { display:table; margin:0 auto; text-align:left; }  /* a numbered list: lines start together, the block is centred */
 .card.headline { background:none; border:0; box-shadow:none; padding:0; color:#fff; text-align:center; text-wrap:balance; font-weight:800;
-  letter-spacing:-.035em; line-height:1.03; text-shadow:0 0 5px rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.7), 0 6px 34px rgba(0,0,0,.65); }
+  letter-spacing:-.035em; line-height:1.03; text-shadow:0 0 4px rgba(0,0,0,.9), 0 2px 12px rgba(0,0,0,.85), 0 4px 36px rgba(0,0,0,.75); }
 .eyebrow { font-size:30px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--label);
-  display:flex; align-items:center; gap:12px; }
+  display:flex; align-items:center; justify-content:center; gap:12px; }
 .grow { display:flow-root; height:0; }
-.cta { position:absolute; left:36px; top:14px; padding:10px 26px; border-radius:999px; font-size:34px; font-weight:700;
+.cta { position:absolute; left:0; right:0; width:fit-content; margin:0 auto; top:20px; padding:10px 26px; border-radius:999px; font-size:34px; font-weight:700;
   letter-spacing:-.01em; line-height:1.1; white-space:nowrap; background:var(--accent); opacity:0; }
 .num { color:var(--label); }
 .penned { position:relative; display:inline-block; white-space:nowrap; }
