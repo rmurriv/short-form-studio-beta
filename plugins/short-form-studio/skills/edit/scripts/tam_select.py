@@ -8,7 +8,7 @@ BEFORE cutting — it answers "what's worth clipping", upstream of edit's cut st
 Input  : a transcript — our transcript JSON ({"segments":[{"start","end","text"}]}) or plain .txt
 Output : <out>.tam.json (ranked candidates) + <out>.tam.md (readable table)
 
-Auth   : ANTHROPIC_API_KEY (env, else sourced from ~/.zshrc). Falls back to the `claude -p` CLI.
+Auth   : ANTHROPIC_API_KEY (env). Falls back to the `claude -p` CLI.
 Usage  : python3 tam_select.py --transcript pod.json --top 10 --out ~/Downloads/pod
 """
 from __future__ import annotations
@@ -53,17 +53,7 @@ def load_transcript(p: Path) -> str:
 
 
 def get_key() -> str | None:
-    k = os.environ.get("ANTHROPIC_API_KEY")
-    if k:
-        return k
-    try:
-        z = (Path.home() / ".zshrc").read_text()
-        m = re.search(r"sk-ant-[A-Za-z0-9_\-]+", z)
-        if m:
-            return m.group(0)
-    except Exception:
-        pass
-    return None
+    return os.environ.get("ANTHROPIC_API_KEY") or None
 
 
 def call_claude(system: str, user: str) -> str:

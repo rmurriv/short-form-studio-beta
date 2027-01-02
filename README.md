@@ -15,7 +15,7 @@ What's here:
 
 Nothing is ever posted for you. Finished videos come back to you in the chat.
 
-## New in Beta 3 (editor version 3.0.4)
+## New in Beta 3 (editor version 3.0.5)
 - Numbers, things you can picture and key terms each get their own graphics look, instead of plain white boxes.
 - Captions move up when the graphics need the room, and stay clear of the face and any print on a shirt.
 - Grey, flat or dark clips are spotted, and you see a comparison before anything changes.

@@ -6,7 +6,7 @@ reverse-engineered the reference editor logic + the locked hard rules. This is w
 hands-off DEFAULT: transcript in -> style stream out -> generate_spice renders it.
 
 Usage: caption_director.py <transcript.json> --out <stream.json> [--model claude-sonnet-4-5-20250929] [--context "..."]
-Needs ANTHROPIC_API_KEY (pulled from the login shell if not in env).
+Needs ANTHROPIC_API_KEY in the environment.
 """
 # ── vibe-editing portable path bootstrap (auto-inserted) ──
 # ── engine bundled-keys autoload (config/keys.env) ──
@@ -296,8 +296,7 @@ def main():
     # LLM path (Anthropic) for full semantic styling; on ANY failure (no key, credits, bad
     # response) fall back to the DETERMINISTIC emphasis stream so /edit one-shots regardless.
     stream = None
-    ak = (os.environ.get("ANTHROPIC_API_KEY")
-          or subprocess.run(["zsh", "-ic", 'printf %s "$ANTHROPIC_API_KEY"'], capture_output=True, text=True).stdout.strip())
+    ak = os.environ.get("ANTHROPIC_API_KEY")
     if ak:
         payload = {"model": a.model, "max_tokens": 8000, "system": SYSTEM,
                    "messages": [{"role": "user", "content": user}]}

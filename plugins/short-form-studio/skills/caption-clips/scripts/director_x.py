@@ -2,7 +2,7 @@
 """director_x — EXPRESSIVE spice caption director (Brand brand). Same schema/mechanics as
 caption_director.py but tuned to visibly vary WEIGHT + SIZE + ITALIC per word (the dynamic
 spice look Operator asked for), while keeping the hard rules (yellow quotes all-or-nothing,
-size only on solo-word cues). Needs ANTHROPIC_API_KEY (pulled from the login shell)."""
+size only on solo-word cues). Needs ANTHROPIC_API_KEY in the environment."""
 # ── engine bundled-keys autoload (config/keys.env) ──
 import os as _ko, pathlib as _kp
 def _acq_load_keys():
@@ -63,8 +63,7 @@ def main():
     numbered = "\n".join(f'{i}: {w["word"]}' for i, w in enumerate(ws))
     user = (f"Clip context: {a.context}\nTotal words: {len(ws)}\n\nTranscript (index: word):\n"
             f"{numbered}\n\nReturn the dynamic JSON style stream now (vary weight+italic+size).")
-    ak = (os.environ.get("ANTHROPIC_API_KEY")
-          or subprocess.run(["zsh", "-ic", 'printf %s "$ANTHROPIC_API_KEY"'], capture_output=True, text=True).stdout.strip())
+    ak = os.environ.get("ANTHROPIC_API_KEY")
     if not ak:
         sys.exit("no ANTHROPIC_API_KEY")
     payload = {"model": a.model, "max_tokens": 8000, "system": SYSTEM,
