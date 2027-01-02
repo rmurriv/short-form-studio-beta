@@ -9,7 +9,8 @@ that fixes it. Claude explains the report to the user and runs the fixes ONLY af
     python3 setup_check.py --drive    # also check Google Drive download support (rclone)
 
 Everything Python-side lives in ONE private environment: ~/.short-form-studio/venv
-Mac (Apple Silicon or Intel) installs through Homebrew. Windows is not supported for now (Dec 31, 2026): its winget
+Mac: with Homebrew, tools install through it; without it, scripts/mac_setup.sh installs everything, no password needed
+(Apple chips; an Intel Mac still needs Homebrew). Windows is not supported for now (Dec 31, 2026): its winget
 commands below are kept for a later version.
 Linux (Ubuntu / Debian: Claude cloud sessions) installs through apt; references/cloud_session.md has the rest.
 On Windows, Claude Code runs commands in Git Bash, so the fix commands below are written for it.
@@ -36,6 +37,10 @@ def run(cmd, timeout=60):
         return r.returncode, (r.stdout or "") + (r.stderr or "")
     except Exception as e:
         return 1, str(e)
+
+
+def find_brew():
+    return shutil.which("brew") or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if Path(p).exists()), None)
 
 
 def item(key, ok, what, why, fix=None, needs_user=False, optional=False):
@@ -78,15 +83,20 @@ def main():
                 "python": apt + "python3 python3-venv python3-pip libgl1 libglib2.0-0"}
         after = ""
     else:
-        brew = shutil.which("brew") or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
-                                             if Path(p).exists()), None)
-        report.append(item("homebrew", brew, "Homebrew (the Mac's free app installer)",
-                           "Used to install the video tools below.",
-                           '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
-                           needs_user=True))
-        B = brew or "brew"
-        inst = {"ffmpeg": f"{B} install ffmpeg", "python": f"{B} install python@3.12", "rclone": f"{B} install rclone",
-                "node": f"{B} install node"}
+        # mac_setup.sh links its tools into the private environment: find them there, whichever Python runs this check
+        os.environ["PATH"] = os.pathsep.join([str(VENV / "bin"), os.environ.get("PATH", "")])
+        brew = find_brew()
+        if brew or platform.machine() != "arm64":
+            report.append(item("homebrew", brew, "Homebrew (the Mac's free app installer)",
+                               "Used to install the video tools below.",
+                               '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
+                               needs_user=True))
+            B = brew or "brew"
+            inst = {"ffmpeg": f"{B} install ffmpeg", "python": f"{B} install python@3.12", "rclone": f"{B} install rclone",
+                    "node": f"{B} install node"}
+        else:
+            one = f'bash "{Path(__file__).resolve().parent / "mac_setup.sh"}"'      # installs all of them in one go
+            inst = {k: one for k in ("ffmpeg", "python", "rclone", "node")}
         after = ""
 
     ff = shutil.which("ffmpeg")

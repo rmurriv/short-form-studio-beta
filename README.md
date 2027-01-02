@@ -3,18 +3,19 @@
 Turn a video from your phone into a finished vertical short (Instagram Reels, TikTok, YouTube Shorts) with
 captions and simple graphics, just by chatting with Claude. No editing skills needed.
 
-**To start, follow the setup guide (PDF) that came with your beta invite.** In short: open Claude Code at
-claude.ai/code, start a new session, attach your video, and paste the prompt from `beta/START-PROMPT.txt`.
+**To start, follow the setup guide (PDF) that came with your beta invite.** In short: open Claude Code (the Claude app on
+a Mac, or claude.ai/code on a phone or in a browser), start a new session, and paste the prompt from `beta/START-PROMPT.txt`. Claude does the rest.
 
 What's here:
-- `BETA.md`: the instructions Claude follows during the beta.
+- `START-HERE.md`: the instructions Claude follows first, on a Mac or in the cloud.
+- `BETA.md`: the rest of the beta instructions.
 - `beta/general-rules.md`: the editing style every beta video starts from.
 - `beta/START-PROMPT.txt`: the prompt you paste to start.
 - `plugins/short-form-studio`: the editor itself.
 
 Nothing is ever posted for you. Finished videos come back to you in the chat.
 
-## New in Beta 3 (editor version 3.0.3)
+## New in Beta 3 (editor version 3.0.4)
 - Numbers, things you can picture and key terms each get their own graphics look, instead of plain white boxes.
 - Captions move up when the graphics need the room, and stay clear of the face and any print on a shirt.
 - Grey, flat or dark clips are spotted, and you see a comparison before anything changes.

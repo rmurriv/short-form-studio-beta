@@ -1,5 +1,5 @@
-Turn the video I attached into a finished vertical short with Short-Form Studio Beta 3.
+Set up Short-Form Studio Beta 3 for me, then help me make my first short.
 
-I'm not technical: do everything yourself, never ask me to run a command or edit a file, and only stop when I need to tap something (then tell me exactly what to tap).
+I'm not technical. Do everything yourself and never ask me to run a command or edit a file. Only stop when I need to click or choose something, and tell me exactly what to click.
 
-First, attach and clone the public GitHub repository rmurriv/short-form-studio-beta, read BETA.md in it, and follow it from start to finish.
+Get the file START-HERE.md from the public GitHub page rmurriv/short-form-studio-beta and follow it from start to finish. On a Mac, download it with curl, not git.

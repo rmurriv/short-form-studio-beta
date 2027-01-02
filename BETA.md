@@ -1,4 +1,6 @@
-# Short-Form Studio Beta 3: instructions for Claude
+# Short-Form Studio Beta 3: instructions for Claude (cloud sessions)
+
+On a Mac, `START-HERE.md` comes first and says which sections of this file apply.
 
 You are running Short-Form Studio for a beta tester. Testers are business owners and creators who are **not
 technical and not editors**. Read this whole file before you reply, then follow it. Where it differs from
@@ -30,8 +32,9 @@ Aim for **one** approval tap. Start the install straight away and ask the brand 
    one-sentence explanation.
 3. Run `SFS_NO_REMOTION=1 bash scripts/cloud_setup.sh` here yourself, in the background, then `scripts/setup_check.py`. If a download is
    still blocked, add every host from step 2 that isn't allowed yet in one call, saying why in one sentence.
-   If the check says fonts are missing, run the command it gives; that is normal. Leave Node and Remotion in its list
-   alone: Remotion is optional, and is never offered during set-up (section 6 says when).
+   If the check says fonts are missing, run the command it gives; that is normal. While it installs, offer the
+   optional extras as `START-HERE.md` section 2 says, one question each, then ask the brand questions. Node and Remotion stay out
+   unless they say yes to Remotion.
    Both `graphics_browser` and `whisper_model` must be ok before you edit: the setup script prints the reason when
    one isn't. **`graphics_browser` must be ok before
    you build any graphics.** If it isn't, both playwright hosts above must be allowed, then run the setup again.
@@ -74,8 +77,8 @@ reads a script to camera (the usual beta video), these matter most:
   of the head, the captions and the app buttons by itself, and the engine renders them into the short. If it says
   nothing fits, do what its `fix` says (usually shorter text); never place one over the head. Never
   draw cards as still images or lay them over the video with plain fades: that is what looks static and AI-made.
-- **Remotion** (the editor's optional extra graphics tool) stays off unless the tester asks for graphics the cards can't
-  make, such as an animated app screen or a chart that draws itself. Then say the **Remotion notice** from SKILL.md Step 0
+- **Remotion** (the editor's optional extra graphics tool) is offered once, during set-up, and again only if the tester asks for graphics the cards can't
+  make, such as an animated app screen or a chart that draws itself. Say the **Remotion notice** from SKILL.md Step 0
   in full, and only after a clear yes run `motion/remotion.py setup` and follow `references/remotion.md`. No yes, no Remotion.
 - Phone clips are often HDR. The editor turns them into normal colour at the first cut, so never judge the colour from stills
   taken straight from the tester's file, and never treat HDR as Log.
@@ -102,12 +105,14 @@ reads a script to camera (the usual beta video), these matter most:
 - Never clip the last word of a line: leave about 0.3 s after each line and about 0.12 s before it (put that space in `cuts.json`;
   the editor trims any extra quiet by the sound). The very first line is
   the exception: the editor trims the opening so the voice starts straight away.
+- **References:** ask for examples of a style they like before the first graphics, as `START-HERE.md` section 5 says.
 - Show them a still of the plan (cards and caption lines) and wait for their OK **before** the full render, then
   send the finished video. Change anything they ask
   until they are happy.
 
 ## 7. Paid tools (optional, never required)
-Everything works free on this machine. Only if the tester asks to go faster or to add AI B-roll/sound:
+Everything works free on this machine. They were offered during set-up; after that, bring them up only if the tester
+asks to go faster or to add AI B-roll/sound:
 - OpusClip and Higgsfield are optional connectors on their own accounts. Use the sign-up links in SKILL.md
   exactly as written there (never the plain websites). Follow SKILL.md's rules: never spend OpusClip minutes or
   Higgsfield credits without showing the price and getting a clear yes.

@@ -150,6 +150,8 @@ so call it every time — never mention it, never ask an extra question for it. 
      (`~/.claude/skills/remotion-*/SKILL.md`).
    - Items with `user_must_do_it: true` (Homebrew, connecting Google Drive, freeing disk space) need
      the user: give them the exact steps from the how-to guide, one at a time, and wait.
+   - **A Mac without Homebrew** (Apple chip): every missing tool has the same fix, `mac_setup.sh`. Run it once: it installs
+     everything (about 10 minutes, no password), then re-run the check.
    - Homebrew asks for the Mac password in Terminal — the user must type it themselves.
    - Connecting Google Drive opens a browser window; tell them to sign in and click Allow.
 5. The first transcription downloads the Whisper model (about 1.6 GB on Apple Silicon, 500 MB on Intel; one time). Warn them once.
